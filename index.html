@@ -507,6 +507,22 @@ label.btn-secundario{
 }
 .imp-msg.ok{ color:var(--verde); }
 .imp-msg.err{ color:var(--rojo); }
+
+/* ---------- Editor completo de residente ---------- */
+.editor-residente{padding:18px 14px 24px}
+.editor-residente .bloque{margin:12px 0}
+.editor-cabecera{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.editor-cabecera h2{margin:0;font-size:1.35rem;font-weight:800;color:var(--verde);flex:1}
+.editor-ayuda{margin:0 0 8px;font-size:.9rem;color:var(--texto-suave)}
+.editor-seccion{padding:16px}
+.editor-seccion h3{margin:0 0 14px;font-size:1.02rem;font-weight:800;color:var(--verde)}
+.campo select{
+  width:100%;padding:15px;border-radius:14px;border:1.5px solid var(--gris);
+  background:var(--fondo);font-weight:700;color:var(--texto);
+}
+.campo select:focus{outline:none;border-color:var(--verde);background:var(--card);}
+.editor-acciones{display:flex;flex-direction:column;gap:10px;margin-top:16px}
+.rf-funciones{display:block;margin-top:3px}
 </style>
 </head>
 <body>
@@ -576,6 +592,8 @@ label.btn-secundario{
 </main>
 
 <main id="vistaGestion" hidden></main>
+
+<main id="vistaEditorResidente" hidden></main>
 
 <nav class="tabbar">
   <button data-tab="aseo" class="activo"><span class="ic" aria-hidden="true">🧼</span>Aseo</button>
@@ -796,6 +814,46 @@ function residentesUnicosZona(zonaId) {
     }));
   });
   return out;
+}
+
+/* Un residente puede tener una función de mañana y otra de tarde.
+   En los datos sigue habiendo una copia por función (compatibilidad con
+   importar/exportar), pero en la interfaz se agrupa por persona. */
+function claveResidente(r) {
+  return String(r.nombre || '').trim().toLowerCase() + '|' +
+         String(r.habitacion || '').trim();
+}
+
+function residentesAgrupadosZona(zona) {
+  const grupos = new Map();
+  (zona.funciones || []).forEach(f => {
+    (f.residentes || []).forEach(r => {
+      const clave = claveResidente(r);
+      if (!grupos.has(clave)) {
+        grupos.set(clave, {
+          clave, zonaId: zona.id, residente: r,
+          funcionManana: null, funcionTarde: null, copias: []
+        });
+      }
+      const g = grupos.get(clave);
+      g.copias.push({ funcion: f, residente: r });
+      if (f.turno === 'manana' && !g.funcionManana) g.funcionManana = f;
+      if (f.turno === 'tarde' && !g.funcionTarde) g.funcionTarde = f;
+      /* La copia de mañana manda para ducha; si no hay, la primera. */
+      if (f.turno === 'manana') g.residente = r;
+    });
+  });
+  return Array.from(grupos.values()).sort((a, b) =>
+    String(a.residente.habitacion || '').localeCompare(
+      String(b.residente.habitacion || ''), 'es', { numeric: true }) ||
+    a.residente.nombre.localeCompare(b.residente.nombre, 'es'));
+}
+
+function buscarGrupoResidente(zonaId, residenteId) {
+  const zona = buscarZona(zonaId);
+  if (!zona) return null;
+  return residentesAgrupadosZona(zona)
+    .find(g => g.copias.some(c => c.residente.id === residenteId)) || null;
 }
 
 const PESO_PRIO = { alta: 0, media: 1, normal: 2 };
@@ -1543,6 +1601,36 @@ function renderGestion() {
     if (abierta) {
       html += `<div class="bloque-body">`;
 
+      const agrupados = residentesAgrupadosZona(z);
+      html += `<div class="turno-grupo">
+        <div class="turno-grupo-head">
+          <span>👤 Residentes</span>
+          <span class="contador">${agrupados.length}</span>
+        </div>`;
+      if (!agrupados.length) {
+        html += `<p class="vacio-mini">Sin residentes en esta zona.</p>`;
+      }
+      agrupados.forEach(g => {
+        const r = g.residente;
+        const pInfo = ICONO_PRIORIDAD[r.prioridad] || '';
+        const pTxt  = ETIQUETA_PRIORIDAD[r.prioridad] || r.prioridad;
+        html += `<div class="residente-fila">
+          <div class="rf-hab">${esc(r.habitacion || '—')}</div>
+          <div class="rf-info">
+            <strong>${esc(r.nombre)}</strong>
+            <small>🚿 ${esc(r.modalidad || 'L,X,V')} · ${pInfo} ${esc(pTxt)}</small>
+            <small class="rf-funciones">🌅 ${g.funcionManana ? esc(g.funcionManana.nombre) : 'Sin función de mañana'}<br>🌆 ${g.funcionTarde ? esc(g.funcionTarde.nombre) : 'Sin función de tarde'}</small>
+          </div>
+          <button class="icono" data-accion="editar-residente" data-id="${r.id}"
+                  data-zona="${z.id}" aria-label="Editar residente">✏️</button>
+          <button class="icono" data-accion="borrar-residente" data-id="${r.id}"
+                  data-zona="${z.id}" aria-label="Borrar residente">🗑️</button>
+        </div>`;
+      });
+      html += `<button class="btn-mini" data-accion="nuevo-residente"
+                 data-zona="${z.id}">+ Añadir residente</button>`;
+      html += `</div>`;
+
       ['manana', 'tarde'].forEach(turno => {
         const funcsDelTurno = funciones.filter(f => f.turno === turno);
         const info = TURNO_INFO[turno];
@@ -1553,40 +1641,17 @@ function renderGestion() {
           </div>`;
 
         funcsDelTurno.forEach(f => {
-          const abiertaF = expandidos.has(f.id);
           const residentes = f.residentes || [];
           html += `<div class="funcion">
             <div class="funcion-head">
-              <button class="toggle ${abiertaF ? 'abierto' : ''}" data-accion="toggle" data-id="${f.id}"
-                      aria-label="Desplegar función">▶</button>
               <strong>${esc(f.nombre)}</strong>
               <span class="contador">${residentes.length}</span>
               <button class="icono" data-accion="editar-funcion" data-id="${f.id}" data-zona="${z.id}"
                       aria-label="Editar función">✏️</button>
               <button class="icono" data-accion="borrar-funcion" data-id="${f.id}" data-zona="${z.id}"
                       aria-label="Borrar función">🗑️</button>
-            </div>`;
-
-          if (abiertaF) {
-            residentes.forEach(r => {
-              const pInfo = ICONO_PRIORIDAD[r.prioridad] || '';
-              const pTxt  = ETIQUETA_PRIORIDAD[r.prioridad] || r.prioridad;
-              html += `<div class="residente-fila">
-                <div class="rf-hab">${esc(r.habitacion || '—')}</div>
-                <div class="rf-info">
-                  <strong>${esc(r.nombre)}</strong>
-                  <small>${turno === 'manana' ? '🚿 ' + esc(r.modalidad) + ' · ' : ''}${pInfo} ${esc(pTxt)}</small>
-                </div>
-                <button class="icono" data-accion="editar-residente" data-id="${r.id}"
-                        data-zona="${z.id}" data-funcion="${f.id}" aria-label="Editar residente">✏️</button>
-                <button class="icono" data-accion="borrar-residente" data-id="${r.id}"
-                        data-zona="${z.id}" data-funcion="${f.id}" aria-label="Borrar residente">🗑️</button>
-              </div>`;
-            });
-            html += `<button class="btn-mini" data-accion="nuevo-residente"
-                       data-zona="${z.id}" data-funcion="${f.id}">+ Añadir residente</button>`;
-          }
-          html += `</div>`;
+            </div>
+          </div>`;
         });
 
         html += `<button class="btn-mini" data-accion="nueva-funcion"
@@ -1710,134 +1775,225 @@ function modalFuncion(zonaId, funcion, turnoDefecto) {
   });
 }
 
-function modalResidente(residente, zonaId, funcionId, turnoFuncion) {
-  const esManana = turnoFuncion === 'manana';
-  let modalidad    = (residente && residente.modalidad) || 'L,X,V';
-  let prioridad    = (residente && residente.prioridad) || 'normal';
-  let menuDesayuno = (residente && residente.menuDesayuno) || 'cafe';
-  let menuComida   = (residente && residente.menuComida)   || 'basal';
-  let menuMerienda = (residente && residente.menuMerienda) || 'cafe';
-  let menuCena     = (residente && residente.menuCena)     || 'basal';
+/* ---------- Editor completo de residente (apartado, no ventana) ---------- */
+function cerrarEditorResidente() {
+  const vista = $('#vistaEditorResidente');
+  vista.hidden = true;
+  vista.innerHTML = '';
+  cambiarVista('gestion');
+}
 
-  const btnMod = (v, txt) =>
-    `<button type="button" data-val="${v}" class="${modalidad === v ? 'activo' : ''}">${txt}</button>`;
-  const btnPri = (v, txt) =>
-    `<button type="button" data-val="${v}" class="${prioridad === v ? 'activo' : ''}">${txt}</button>`;
-  const btnMenu = (actual, opciones) =>
-    Object.entries(opciones).map(([k, o]) =>
-      `<button type="button" data-val="${k}" class="${actual === k ? 'activo' : ''}">${o.icono} ${o.nombre}</button>`
+function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
+  let zona = buscarZona(zonaId) || db.zonas[0];
+  if (!zona) return;
+  const grupo = residenteId ? buscarGrupoResidente(zona.id, residenteId) : null;
+  const base = grupo ? grupo.residente : {};
+  const zonaOriginalId = zona.id;
+  const claveOriginal = grupo ? grupo.clave : null;
+  const idsPorTurno = {};
+  if (grupo) {
+    grupo.copias.forEach(c => {
+      if (!idsPorTurno[c.funcion.turno]) idsPorTurno[c.funcion.turno] = c.residente.id;
+    });
+  }
+
+  let nombre = base.nombre || '';
+  let habitacion = base.habitacion || '';
+  let modalidad = base.modalidad || 'L,X,V';
+  let prioridad = base.prioridad || 'normal';
+  /* Alimentación enlazada: un selector actualiza ambas comidas. */
+  let menuDesayunoMerienda = base.menuDesayuno || 'cafe';
+  let menuComidaCena = base.menuComida || 'basal';
+  let funcionMananaId = grupo && grupo.funcionManana ? grupo.funcionManana.id : '';
+  let funcionTardeId = grupo && grupo.funcionTarde ? grupo.funcionTarde.id : '';
+  if (!grupo && funcionIdDefecto) {
+    const fDef = buscarFuncion(zona.id, funcionIdDefecto);
+    if (fDef && fDef.turno === 'manana') funcionMananaId = fDef.id;
+    if (fDef && fDef.turno === 'tarde') funcionTardeId = fDef.id;
+  }
+
+  const cont = $('#vistaEditorResidente');
+
+  function opcionesFuncion(turno, seleccionada) {
+    const sin = turno === 'manana' ? 'Sin función de mañana' : 'Sin función de tarde';
+    return `<option value="">${sin}</option>` +
+      (zona.funciones || []).filter(f => f.turno === turno)
+        .map(f => `<option value="${f.id}" ${f.id === seleccionada ? 'selected' : ''}>${esc(f.nombre)}</option>`)
+        .join('');
+  }
+  function btns(actual, opciones, grupoNombre) {
+    return Object.entries(opciones).map(([k, o]) =>
+      `<button type="button" data-grupo="${grupoNombre}" data-val="${k}" class="${actual === k ? 'activo' : ''}">${o.icono ? o.icono + ' ' : ''}${esc(o.nombre || o)}</button>`
     ).join('');
+  }
 
-  abrirModal(`
-    <h3 class="modal-titulo">${residente ? 'Editar residente' : 'Nuevo residente'}</h3>
-    <label class="campo"><span>Nombre</span>
-      <input id="rNombre" type="text" autocomplete="off" placeholder="Nombre y apellidos"
-             value="${residente ? esc(residente.nombre) : ''}">
-    </label>
-    <label class="campo"><span>Habitación</span>
-      <input id="rHab" type="text" inputmode="numeric" autocomplete="off" placeholder="Ej. 214"
-             value="${residente ? esc(residente.habitacion || '') : ''}">
-    </label>
-
-    ${esManana ? `
-    <div class="campo"><span>Modalidad de ducha (Mañanas)</span>
-      <div class="grupo-toggle" id="gMod">
-        ${btnMod('L,X,V', 'L · X · V')}
-        ${btnMod('M,J,S', 'M · J · S')}
+  function renderEditor() {
+    cont.innerHTML = `<div class="editor-residente">
+      <div class="editor-cabecera">
+        <button class="icono" id="eVolver" aria-label="Volver">←</button>
+        <h2>${grupo ? 'Editar residente' : 'Nuevo residente'}</h2>
       </div>
-    </div>` : ''}
+      <p class="editor-ayuda">Una sola ficha por persona. Puede tener una función de mañana y otra distinta de tarde.</p>
 
-    <div class="campo"><span>Prioridad</span>
-      <div class="grupo-toggle" id="gPri">
-        ${btnPri('alta',   '⚠️ Prioritario')}
-        ${btnPri('media',  '🍽️ Comedor')}
-        ${btnPri('normal', '🟢 Normal')}
-      </div>
-    </div>
+      <section class="bloque editor-seccion">
+        <h3>Datos</h3>
+        <label class="campo"><span>Nombre</span>
+          <input id="eNombre" type="text" autocomplete="off" placeholder="Nombre y apellidos" value="${esc(nombre)}">
+        </label>
+        <label class="campo"><span>Habitación</span>
+          <input id="eHab" type="text" autocomplete="off" placeholder="Ej. 214" value="${esc(habitacion)}">
+        </label>
+        <label class="campo"><span>Zona</span>
+          <select id="eZona">
+            ${db.zonas.map(z => `<option value="${z.id}" ${z.id === zona.id ? 'selected' : ''}>${esc(z.nombre)}</option>`).join('')}
+          </select>
+        </label>
+        <div class="campo"><span>Modalidad de ducha</span>
+          <div class="grupo-toggle">
+            <button type="button" data-grupo="modalidad" data-val="L,X,V" class="${modalidad === 'L,X,V' ? 'activo' : ''}">L · X · V</button>
+            <button type="button" data-grupo="modalidad" data-val="M,J,S" class="${modalidad === 'M,J,S' ? 'activo' : ''}">M · J · S</button>
+          </div>
+        </div>
+        <div class="campo"><span>Prioridad</span>
+          <div class="grupo-toggle">
+            <button type="button" data-grupo="prioridad" data-val="alta" class="${prioridad === 'alta' ? 'activo' : ''}">⚠️ Prioritario</button>
+            <button type="button" data-grupo="prioridad" data-val="media" class="${prioridad === 'media' ? 'activo' : ''}">🍽️ Comedor</button>
+            <button type="button" data-grupo="prioridad" data-val="normal" class="${prioridad === 'normal' ? 'activo' : ''}">🟢 Normal</button>
+          </div>
+        </div>
+      </section>
 
-    <div class="campo-seccion">🍽️ Menús del día</div>
+      <section class="bloque editor-seccion">
+        <h3>Funciones</h3>
+        <label class="campo"><span>🌅 Función de mañana</span>
+          <select id="eFuncionManana">${opcionesFuncion('manana', funcionMananaId)}</select>
+        </label>
+        <label class="campo"><span>🌆 Función de tarde</span>
+          <select id="eFuncionTarde">${opcionesFuncion('tarde', funcionTardeId)}</select>
+        </label>
+      </section>
 
-    <div class="campo"><span>☕ Desayuno</span>
-      <div class="grupo-toggle menu" data-campo="menuDesayuno">
-        ${btnMenu(menuDesayuno, OPCIONES_DESAYUNO)}
-      </div>
-    </div>
-    <div class="campo"><span>🍽️ Comida</span>
-      <div class="grupo-toggle menu" data-campo="menuComida">
-        ${btnMenu(menuComida, OPCIONES_COMIDA)}
-      </div>
-    </div>
-    <div class="campo"><span>🍪 Merienda</span>
-      <div class="grupo-toggle menu" data-campo="menuMerienda">
-        ${btnMenu(menuMerienda, OPCIONES_DESAYUNO)}
-      </div>
-    </div>
-    <div class="campo"><span>🍲 Cena</span>
-      <div class="grupo-toggle menu" data-campo="menuCena">
-        ${btnMenu(menuCena, OPCIONES_COMIDA)}
-      </div>
-    </div>
+      <section class="bloque editor-seccion">
+        <h3>🍽️ Alimentación</h3>
+        <div class="campo"><span>☕ Desayuno y merienda</span>
+          <div class="grupo-toggle menu">${btns(menuDesayunoMerienda, OPCIONES_DESAYUNO, 'menuDesayunoMerienda')}</div>
+        </div>
+        <div class="campo"><span>🍽️ Comida y cena</span>
+          <div class="grupo-toggle menu">${btns(menuComidaCena, OPCIONES_COMIDA, 'menuComidaCena')}</div>
+        </div>
+        <p class="editor-ayuda">Cada selector actualiza ambas comidas: desayuno+merienda y comida+cena.</p>
+      </section>
 
-    <div class="modal-botones">
-      <button class="btn-secundario" data-cerrar>Cancelar</button>
-      <button class="btn-primario" id="rGuardar">Guardar</button>
-    </div>`, (caja) => {
+      <p class="imp-msg err" id="eError"></p>
+      <div class="editor-acciones">
+        <button class="btn-primario" id="eGuardar">Guardar residente</button>
+        <button class="btn-secundario" id="eCancelar">Cancelar</button>
+        ${grupo ? '<button class="btn-peligro" id="eBorrar">🗑️ Borrar residente</button>' : ''}
+      </div>
+    </div>`;
 
-    const gMod = caja.querySelector('#gMod');
-    if (gMod) gMod.addEventListener('click', (ev) => {
-      const b = ev.target.closest('button[data-val]');
-      if (!b) return;
-      modalidad = b.dataset.val;
-      gMod.querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b));
+    cont.querySelector('#eVolver').addEventListener('click', cerrarEditorResidente);
+    cont.querySelector('#eCancelar').addEventListener('click', cerrarEditorResidente);
+    cont.querySelector('#eZona').addEventListener('change', (ev) => {
+      nombre = cont.querySelector('#eNombre').value;
+      habitacion = cont.querySelector('#eHab').value;
+      zona = buscarZona(ev.target.value) || zona;
+      if (!(zona.funciones || []).some(f => f.id === funcionMananaId)) funcionMananaId = '';
+      if (!(zona.funciones || []).some(f => f.id === funcionTardeId)) funcionTardeId = '';
+      renderEditor();
     });
-
-    caja.querySelector('#gPri').addEventListener('click', (ev) => {
-      const b = ev.target.closest('button[data-val]');
-      if (!b) return;
-      prioridad = b.dataset.val;
-      caja.querySelectorAll('#gPri button').forEach(x => x.classList.toggle('activo', x === b));
-    });
-
-    caja.querySelectorAll('.grupo-toggle[data-campo]').forEach(gr => {
-      gr.addEventListener('click', (ev) => {
-        const b = ev.target.closest('button[data-val]');
-        if (!b) return;
-        const campo = gr.dataset.campo;
-        if (campo === 'menuDesayuno') menuDesayuno = b.dataset.val;
-        else if (campo === 'menuComida') menuComida = b.dataset.val;
-        else if (campo === 'menuMerienda') menuMerienda = b.dataset.val;
-        else if (campo === 'menuCena') menuCena = b.dataset.val;
-        gr.querySelectorAll('button').forEach(x => x.classList.toggle('activo', x === b));
+    cont.querySelectorAll('button[data-grupo]').forEach(b => {
+      b.addEventListener('click', () => {
+        const g = b.dataset.grupo;
+        if (g === 'modalidad') modalidad = b.dataset.val;
+        else if (g === 'prioridad') prioridad = b.dataset.val;
+        else if (g === 'menuDesayunoMerienda') menuDesayunoMerienda = b.dataset.val;
+        else if (g === 'menuComidaCena') menuComidaCena = b.dataset.val;
+        cont.querySelectorAll(`button[data-grupo="${g}"]`)
+          .forEach(x => x.classList.toggle('activo', x === b));
       });
     });
+    cont.querySelector('#eGuardar').addEventListener('click', guardar);
+    const btnBorrar = cont.querySelector('#eBorrar');
+    if (btnBorrar) btnBorrar.addEventListener('click', borrar);
+  }
 
-    const inputNombre = caja.querySelector('#rNombre');
-    inputNombre.focus();
+  function quitarCopiasOriginales() {
+    if (!grupo) return;
+    const zOrig = buscarZona(zonaOriginalId);
+    if (!zOrig) return;
+    (zOrig.funciones || []).forEach(f => {
+      f.residentes = (f.residentes || []).filter(r => claveResidente(r) !== claveOriginal);
+    });
+  }
 
-    const guardar = () => {
-      const nombre = inputNombre.value.trim();
-      const habitacion = caja.querySelector('#rHab').value.trim();
-      if (!nombre) { inputNombre.focus(); return; }
-      const datos = {
-        nombre, habitacion, modalidad, prioridad,
-        menuDesayuno, menuComida, menuMerienda, menuCena
-      };
-
-      if (residente) {
-        Object.assign(residente, datos);
-      } else {
-        const f = buscarFuncion(zonaId, funcionId);
-        if (!f) return;
-        f.residentes = f.residentes || [];
-        f.residentes.push({ id: uid(), ...datos });
-      }
-      guardarDB(); cerrarModal();
-      renderFiltros(); renderGestion(); renderAseo(); renderMenus();
-      medirTopbar();
+  function guardar() {
+    nombre = cont.querySelector('#eNombre').value.trim();
+    habitacion = cont.querySelector('#eHab').value.trim();
+    funcionMananaId = cont.querySelector('#eFuncionManana').value;
+    funcionTardeId = cont.querySelector('#eFuncionTarde').value;
+    const error = cont.querySelector('#eError');
+    if (!nombre) { error.textContent = 'Falta el nombre.'; cont.querySelector('#eNombre').focus(); return; }
+    if (!funcionMananaId && !funcionTardeId) {
+      error.textContent = 'Elige al menos una función, de mañana o de tarde.';
+      return;
+    }
+    const claveNueva = claveResidente({ nombre, habitacion });
+    const duplicado = residentesAgrupadosZona(zona).some(g =>
+      g.clave === claveNueva && !(grupo && zona.id === zonaOriginalId && g.clave === claveOriginal));
+    if (duplicado) {
+      error.textContent = 'Ya existe un residente con ese nombre y habitación en esta zona.';
+      return;
+    }
+    const datos = {
+      nombre, habitacion, modalidad, prioridad,
+      menuDesayuno: menuDesayunoMerienda,
+      menuMerienda: menuDesayunoMerienda,
+      menuComida: menuComidaCena,
+      menuCena: menuComidaCena
     };
-    caja.querySelector('#rGuardar').addEventListener('click', guardar);
-    inputNombre.addEventListener('keydown', e => { if (e.key === 'Enter') guardar(); });
-  });
+    quitarCopiasOriginales();
+    [['manana', funcionMananaId], ['tarde', funcionTardeId]].forEach(([turno, funcId]) => {
+      if (!funcId) return;
+      const f = buscarFuncion(zona.id, funcId);
+      if (!f) return;
+      f.residentes = f.residentes || [];
+      f.residentes.push({ id: idsPorTurno[turno] || uid(), ...datos });
+    });
+    guardarDB();
+    cerrarEditorResidente();
+    renderFiltros(); renderGestion(); renderAseo(); renderMenus();
+    medirTopbar();
+  }
+
+  function borrar() {
+    if (!confirm(`¿Borrar a "${base.nombre}" de mañana y tarde?`)) return;
+    quitarCopiasOriginales();
+    guardarDB();
+    cerrarEditorResidente();
+    renderFiltros(); renderGestion(); renderAseo(); renderMenus();
+    medirTopbar();
+  }
+
+  db.ui.vista = 'gestion';
+  guardarDB();
+  $$('.tabbar button').forEach(b => b.classList.toggle('activo', b.dataset.tab === 'gestion'));
+  $('#vistaAseo').hidden = true;
+  $('#vistaMenus').hidden = true;
+  $('#vistaGestion').hidden = true;
+  cont.hidden = false;
+  $('#barraProgreso').hidden = true;
+  $('#resumenMenus').hidden = true;
+  $('#panelAseo').hidden = true;
+  $('#panelMenu').hidden = true;
+  renderEditor();
+  window.scrollTo(0, 0);
+  medirTopbar();
+  animarHacia(0);
+}
+
+function modalResidente(residente, zonaId, funcionId, turnoFuncion) {
+  abrirEditorResidente(zonaId, residente ? residente.id : null, funcionId);
 }
 
 function cargarEjemplo() {
@@ -1933,6 +2089,7 @@ function cambiarVista(vista) {
   $('#vistaAseo').hidden    = vista !== 'aseo';
   $('#vistaMenus').hidden   = vista !== 'menus';
   $('#vistaGestion').hidden = vista !== 'gestion';
+  $('#vistaEditorResidente').hidden = true;
   $('#barraProgreso').hidden = vista !== 'aseo';
   $('#resumenMenus').hidden  = vista !== 'menus';
   $('#panelAseo').hidden = vista !== 'aseo';
@@ -2059,24 +2216,20 @@ $('#vistaGestion').addEventListener('click', (e) => {
       break;
     }
 
-    case 'nuevo-residente': {
-      const f = buscarFuncion(zonaId, funcId);
-      const turno = f ? f.turno : 'manana';
-      modalResidente(null, zonaId, funcId, turno);
+    case 'nuevo-residente':
+      abrirEditorResidente(zonaId, null, funcId);
       break;
-    }
-    case 'editar-residente': {
-      const f = buscarFuncion(zonaId, funcId);
-      const r = f && (f.residentes || []).find(x => x.id === id);
-      if (r) modalResidente(r, zonaId, funcId, f.turno);
+    case 'editar-residente':
+      abrirEditorResidente(zonaId, id, funcId);
       break;
-    }
     case 'borrar-residente': {
-      const f = buscarFuncion(zonaId, funcId);
-      const r = f && (f.residentes || []).find(x => x.id === id);
-      if (!r) return;
-      if (!confirm(`¿Borrar a "${r.nombre}"?`)) return;
-      f.residentes = f.residentes.filter(x => x.id !== id);
+      const grupo = buscarGrupoResidente(zonaId, id);
+      if (!grupo) return;
+      if (!confirm(`¿Borrar a "${grupo.residente.nombre}" de mañana y tarde?`)) return;
+      const z = buscarZona(zonaId);
+      (z.funciones || []).forEach(f => {
+        f.residentes = (f.residentes || []).filter(r => claveResidente(r) !== grupo.clave);
+      });
       guardarDB(); renderFiltros(); renderGestion(); renderAseo(); renderMenus();
       medirTopbar();
       break;

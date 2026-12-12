@@ -6,13 +6,13 @@
    - Al cambiar CACHE_VERSION, se limpian las cachés antiguas
    ===================================================================== */
 
-const CACHE_VERSION = 'aseo-v1';
+const CACHE_VERSION = 'aseo-v2';
 
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './icon.512.png'
+  './icon-512.png'
 ];
 
 /* ---------- INSTALL ---------- */
