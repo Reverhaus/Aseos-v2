@@ -280,6 +280,9 @@ body::after{
   transition:background .18s ease, color .18s ease;
 }
 .swipe-bg.izquierda{background:#f2a31d;color:#4a2f00;justify-content:flex-end;}
+.swipe-bg.anular{background:#8a9290;color:#ffffff;justify-content:flex-end;}
+.swipe-bg.recuperar{background:#f2a31d;color:#4a2f00;}
+.swipe-bg.recuperar.izquierda{justify-content:flex-end;}
 .swipe-target{will-change:transform;}
 
 .tarjeta{
@@ -378,7 +381,12 @@ body::after{
   background:var(--naranja-suave);display:grid;place-items:center;
 }
 .menu-swipe.completado .chip-menu{outline:3px solid var(--oliva);outline-offset:-3px}
-.menu-swipe.anulado .menu-fila,.tarjeta.anulada{opacity:.55;filter:grayscale(.7)}
+.menu-swipe.anulado .menu-fila{background:#eceeed;opacity:.75}
+.menu-swipe.anulado .hab{background:#dfe3e1;color:#6b7572}
+.menu-swipe.anulado .chip-menu,.menu-swipe.anulado .icono-diabetico{filter:grayscale(1);opacity:.6}
+.tarjeta.anulada{background:#eceeed;border-left-color:#8a9290;opacity:.8}
+.tarjeta.anulada .hab{background:#dfe3e1;color:#6b7572}
+.tarjeta.anulada .chip{filter:grayscale(1);opacity:.7}
 .menu-swipe.anulado .menu-info strong,.tarjeta.anulada .nombre{text-decoration:line-through}
 .buscador-gestion{
   display:flex;align-items:center;gap:8px;margin:14px 14px 2px;
@@ -1533,7 +1541,9 @@ function renderResumenMenus(lista, tipo) {
     if (r.diabetico) diabeticos[v] = (diabeticos[v] || 0) + 1;
     if (est.hecho) servidos[v] = (servidos[v] || 0) + 1;
   });
-  $('#resumenMenus').innerHTML = Object.entries(t.opciones).map(([k, o]) => {
+  $('#resumenMenus').innerHTML = Object.entries(t.opciones)
+    .filter(([k]) => (conteo[k] || 0) > 0)
+    .map(([k, o]) => {
     const total = conteo[k] || 0;
     const done = servidos[k] || 0;
     const diab = diabeticos[k] || 0;
@@ -1638,7 +1648,7 @@ function prepararSwipe(wrap) {
   let startX = 0, startY = 0, dx = 0, activo = false, eje = null, pid = null;
 
   function resetBg() {
-    bg.classList.remove('izquierda');
+    bg.classList.remove('izquierda', 'anular', 'recuperar');
     bg.textContent = '';
   }
 
@@ -1681,13 +1691,12 @@ function prepararSwipe(wrap) {
     dx = Math.max(-tope, Math.min(tope, mx));
     card.style.transform = `translateX(${dx}px)`;
 
-    if (dx > 4) {
-      if (bg.classList.contains('izquierda')) bg.classList.remove('izquierda');
-      const txt = (completada || anulada) ? '↩ Recuperar' : textoCompletar;
-      if (bg.textContent !== txt) bg.textContent = txt;
-    } else if (dx < -4) {
-      if (!bg.classList.contains('izquierda')) bg.classList.add('izquierda');
-      const txt = (completada || anulada) ? '↩ Recuperar' : textoAnular;
+    if (Math.abs(dx) > 4) {
+      const recuperar = completada || anulada;
+      bg.classList.toggle('izquierda', dx < 0);
+      bg.classList.toggle('anular', !recuperar && dx < 0);
+      bg.classList.toggle('recuperar', recuperar);
+      const txt = recuperar ? '↩ Recuperar' : (dx > 0 ? textoCompletar : textoAnular);
       if (bg.textContent !== txt) bg.textContent = txt;
     } else {
       resetBg();
