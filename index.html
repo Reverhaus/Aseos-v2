@@ -381,13 +381,18 @@ body::after{
   background:var(--naranja-suave);display:grid;place-items:center;
 }
 .menu-swipe.completado .chip-menu{outline:3px solid var(--oliva);outline-offset:-3px}
-.menu-swipe.anulado .menu-fila{background:#eceeed;opacity:.75}
-.menu-swipe.anulado .hab{background:#dfe3e1;color:#6b7572}
-.menu-swipe.anulado .chip-menu,.menu-swipe.anulado .icono-diabetico{filter:grayscale(1);opacity:.6}
-.tarjeta.anulada{background:#eceeed;border-left-color:#8a9290;opacity:.8}
-.tarjeta.anulada .hab{background:#dfe3e1;color:#6b7572}
-.tarjeta.anulada .chip{filter:grayscale(1);opacity:.7}
-.menu-swipe.anulado .menu-info strong,.tarjeta.anulada .nombre{text-decoration:line-through}
+/* Anuladas: gris neutro, sin ningún tinte verde */
+.menu-swipe.anulado .menu-fila{background:#e4e7e6 !important;opacity:.85}
+.menu-swipe.anulado .hab{background:#d3d8d6 !important;color:#5f6966 !important}
+.menu-swipe.anulado .menu-info strong{color:#5f6966}
+.menu-swipe.anulado .menu-info small{color:#7c8582}
+.menu-swipe.anulado .chip-menu,.menu-swipe.anulado .icono-diabetico{
+  background:#d3d8d6 !important;filter:grayscale(1);opacity:.65}
+.tarjeta.anulada{background:#e4e7e6 !important;border-left-color:#7c8582 !important;opacity:.9}
+.tarjeta.anulada .hab{background:#d3d8d6 !important;color:#5f6966 !important}
+.tarjeta.anulada .nombre{color:#5f6966}
+.tarjeta.anulada .meta2{color:#7c8582}
+.tarjeta.anulada .chip{filter:grayscale(1);opacity:.75}
 .buscador-gestion{
   display:flex;align-items:center;gap:8px;margin:14px 14px 2px;
   padding:0 14px;height:44px;border-radius:99px;
