@@ -360,7 +360,7 @@ body::after{
   text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:var(--oliva);
 }
 .menu-swipe.completado .menu-info small{color:var(--texto-suave);opacity:.7;}
-.menu-swipe.completado .chip-menu{opacity:.55;}
+.menu-swipe.completado .chip-menu{opacity:.8;}
 .menu-swipe.completado .hab{background:var(--hab-completada-bg);color:var(--hab-completada-txt);}
 
 .menu-fila .hab{width:52px;height:52px;border-radius:14px;font-size:1rem;}
@@ -370,10 +370,24 @@ body::after{
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .menu-info small{font-size:.76rem;color:var(--texto-suave);font-weight:700}
 .chip-menu{
-  flex:0 0 auto;padding:7px 12px;border-radius:99px;font-size:.82rem;font-weight:800;
-  background:var(--verde-claro);color:var(--verde);white-space:nowrap;
+  flex:0 0 auto;width:46px;height:46px;border-radius:50%;font-size:1.5rem;
+  background:var(--verde-claro);display:grid;place-items:center;
 }
-.menu-swipe.completado .chip-menu::before{content:'✓ ';}
+.icono-diabetico{
+  flex:0 0 auto;width:46px;height:46px;border-radius:50%;font-size:1.4rem;
+  background:var(--naranja-suave);display:grid;place-items:center;
+}
+.menu-swipe.completado .chip-menu{outline:3px solid var(--oliva);outline-offset:-3px}
+.menu-swipe.anulado .menu-fila,.tarjeta.anulada{opacity:.55;filter:grayscale(.7)}
+.menu-swipe.anulado .menu-info strong,.tarjeta.anulada .nombre{text-decoration:line-through}
+.buscador-gestion{
+  display:flex;align-items:center;gap:8px;margin:14px 14px 2px;
+  padding:0 14px;height:44px;border-radius:99px;
+  background:var(--card);border:1.5px solid var(--gris);
+}
+.buscador-gestion input{flex:1;min-width:0;border:none;background:none;outline:none;
+  font-weight:600;color:var(--texto);padding:0}
+.buscador-gestion input::placeholder{color:var(--texto-suave)}
 
 .sub-sep{
   display:flex;align-items:center;gap:10px;
@@ -630,6 +644,12 @@ label.btn-secundario{
     </button>
   </div>
   <div id="listaCompletados" class="lista"></div>
+
+  <div class="seccion-titulo" id="tituloAnulados" hidden>
+    <span>🚫 Anulados</span>
+    <span class="contador" id="numAnulados">0</span>
+  </div>
+  <div id="listaAnulados" class="lista"></div>
 </main>
 
 <main id="vistaMenus" hidden>
@@ -717,7 +737,7 @@ function dbPorDefecto() {
       vista: 'aseo',
       turno: 'manana', turnoAseo: 'manana',
       menuComida: 'desayuno',
-      busquedaAseo: '', busquedaMenus: '', panelAbierto: true
+      busquedaAseo: '', busquedaMenus: '', busquedaGestion: '', panelAbierto: true
     }
   };
 }
@@ -803,6 +823,7 @@ function estadoResidente(id, ambito) {
   const r = registroAmbito(ambito)[id];
   return {
     hecho: !!(r && r.hecho),
+    anulado: !!(r && r.anulado),
     inc: (r && r.inc) || {},
     duchaSaltada: !!(r && r.duchaSaltada)
   };
@@ -812,7 +833,17 @@ function setHecho(id, ambito, valor) {
   const reg = registroAmbito(ambito, true);
   const actual = reg[id] || { inc: {} };
   actual.hecho = !!valor;
+  if (valor) actual.anulado = false;
   actual.ts = valor ? Date.now() : null;
+  reg[id] = actual;
+  guardarDB();
+}
+
+function setAnulado(id, ambito, valor) {
+  const reg = registroAmbito(ambito, true);
+  const actual = reg[id] || { inc: {} };
+  actual.anulado = !!valor;
+  if (valor) actual.hecho = false;
   reg[id] = actual;
   guardarDB();
 }
@@ -1369,7 +1400,7 @@ window.addEventListener('resize', () => {
 let expandidos = new Set();
 let completadosAbiertos = true;
 
-function tarjetaAseoHTML(r, completado, turno) {
+function tarjetaAseoHTML(r, completado, turno, anulado = false) {
   const est = estadoResidente(r.id, turno);
   const esManana = turno === 'manana';
   const duchaHoy = esManana && tocaDuchaHoy(r.modalidad);
@@ -1380,9 +1411,10 @@ function tarjetaAseoHTML(r, completado, turno) {
   return `
   <div class="swipe-wrap ${completado ? 'es-completado' : ''}"
        data-id="${r.id}" data-ambito="${turno}" data-completado="${completado}"
-       data-texto-completar="✓ Marcar aseado">
+       data-anulado="${anulado}"
+       data-texto-completar="✓ Marcar aseado" data-texto-anular="🚫 Anular">
     <div class="swipe-bg" aria-hidden="true"></div>
-    <article class="tarjeta swipe-target prio-${prio} ${duchaHoy ? 'ducha-hoy' : ''} ${completado ? 'completada' : ''}">
+    <article class="tarjeta swipe-target prio-${prio} ${duchaHoy ? 'ducha-hoy' : ''} ${completado ? 'completada' : ''} ${anulado ? 'anulada' : ''}">
       <div class="hab">${esc(r.habitacion || '—')}<small>HAB</small></div>
       <div class="cuerpo">
         <h3 class="nombre">${esc(r.nombre)}</h3>
@@ -1424,10 +1456,11 @@ function renderChipsOrden() {
 function renderAseo() {
   const turno = db.ui.turno;
   const lista = ordenar(residentesDeTurno(turno), db.ui.orden, turno);
-  const pendientes = lista.filter(r => !estadoResidente(r.id, turno).hecho);
+  const pendientes = lista.filter(r => { const e = estadoResidente(r.id, turno); return !e.hecho && !e.anulado; });
   const hechos = lista.filter(r => estadoResidente(r.id, turno).hecho);
+  const anulados = lista.filter(r => estadoResidente(r.id, turno).anulado);
 
-  const total = lista.length;
+  const total = lista.length - anulados.length;
   const pct = total ? Math.round((hechos.length / total) * 100) : 0;
   $('#barraRelleno').style.width = pct + '%';
   $('#progresoTexto').textContent = `${hechos.length} / ${total}`;
@@ -1435,7 +1468,7 @@ function renderAseo() {
   const zonaAviso = $('#zonaAviso');
   if (!db.ui.hintVisto && pendientes.length && turno === 'manana') {
     zonaAviso.innerHTML = `<div class="aviso">
-        👉 Desliza una tarjeta a la <strong>derecha</strong> para marcarla como aseada.
+        👉 Desliza a la <strong>derecha</strong> para marcar aseado y a la <strong>izquierda</strong> para anular.
         <button data-accion="cerrar-aviso" aria-label="Cerrar aviso">✕</button>
       </div>`;
   } else {
@@ -1463,8 +1496,14 @@ function renderAseo() {
     : `<p class="vacio-mini">Aún no hay residentes completados en este turno.</p>`;
   contC.hidden = !completadosAbiertos;
 
+  $('#tituloAnulados').hidden = !anulados.length;
+  $('#numAnulados').textContent = anulados.length;
+  const contA = $('#listaAnulados');
+  contA.innerHTML = anulados.map(r => tarjetaAseoHTML(r, false, turno, true)).join('');
+
   $$('.swipe-wrap', contP).forEach(prepararSwipe);
   $$('.swipe-wrap', contC).forEach(prepararSwipe);
+  $$('.swipe-wrap', contA).forEach(prepararSwipe);
 }
 
 /* =====================================================================
@@ -1484,28 +1523,32 @@ function renderResumenMenus(lista, tipo) {
   const ambito = 'menu-' + tipo;
   const conteo = {};
   const servidos = {};
-  Object.keys(t.opciones).forEach(k => { conteo[k] = 0; servidos[k] = 0; });
+  const diabeticos = {};
+  Object.keys(t.opciones).forEach(k => { conteo[k] = 0; servidos[k] = 0; diabeticos[k] = 0; });
   lista.forEach(r => {
+    const est = estadoResidente(r.id, ambito);
+    if (est.anulado) return;
     const v = r[t.campo] || Object.keys(t.opciones)[0];
     conteo[v] = (conteo[v] || 0) + 1;
-    if (estadoResidente(r.id, ambito).hecho) servidos[v] = (servidos[v] || 0) + 1;
+    if (r.diabetico) diabeticos[v] = (diabeticos[v] || 0) + 1;
+    if (est.hecho) servidos[v] = (servidos[v] || 0) + 1;
   });
-  const html = Object.entries(t.opciones).map(([k, o]) => {
+  $('#resumenMenus').innerHTML = Object.entries(t.opciones).map(([k, o]) => {
     const total = conteo[k] || 0;
     const done = servidos[k] || 0;
+    const diab = diabeticos[k] || 0;
     const extra = total ? ` <b>${done}/${total}</b>` : '';
-    return `<span class="rm">${o.icono} ${esc(o.nombre)}${extra}</span>`;
+    const extraDiab = diab ? ` · 🩸<b>${diab}</b>` : '';
+    return `<span class="rm">${o.icono} ${esc(o.nombre)}${extra}${extraDiab}</span>`;
   }).join('');
-  const numDiabeticos = lista.filter(r => r.diabetico).length;
-  $('#resumenMenus').innerHTML = html +
-    (numDiabeticos ? `<span class="rm">🩸 Diabéticos <b>${numDiabeticos}</b></span>` : '');
 }
 
-function filaMenuHTML(r, opcion, completado, ambito) {
+function filaMenuHTML(r, opcion, completado, ambito, anulado = false) {
   return `
-  <div class="swipe-wrap menu-swipe ${completado ? 'completado' : ''}"
+  <div class="swipe-wrap menu-swipe ${completado ? 'completado' : ''} ${anulado ? 'anulado' : ''}"
        data-id="${r.id}" data-ambito="${ambito}" data-completado="${completado}"
-       data-texto-completar="✓ Servido">
+       data-anulado="${anulado}"
+       data-texto-completar="✓ Servido" data-texto-anular="🚫 Anular comanda">
     <div class="swipe-bg" aria-hidden="true"></div>
     <div class="menu-fila swipe-target">
       <div class="hab">${esc(r.habitacion || '—')}<small>HAB</small></div>
@@ -1513,8 +1556,8 @@ function filaMenuHTML(r, opcion, completado, ambito) {
         <strong>${esc(r.nombre)}</strong>
         <small>${esc(r.zonaNombre)}</small>
       </div>
-      ${r.diabetico ? '<span class="chip chip-diabetico">🩸 Diabético</span>' : ''}
-      <span class="chip-menu">${opcion.icono} ${esc(opcion.nombre)}</span>
+      ${r.diabetico ? '<span class="icono-diabetico" title="Diabético" aria-label="Diabético">🩸</span>' : ''}
+      <span class="chip-menu" title="${esc(opcion.nombre)}" aria-label="${esc(opcion.nombre)}">${opcion.icono}</span>
     </div>
   </div>`;
 }
@@ -1551,20 +1594,26 @@ function renderMenus() {
       String(b.habitacion || ''), 'es', { numeric: true }) ||
       a.nombre.localeCompare(b.nombre, 'es'));
 
-    const pendientes = g.filter(r => !estadoResidente(r.id, ambito).hecho);
+    const pendientes = g.filter(r => { const e = estadoResidente(r.id, ambito); return !e.hecho && !e.anulado; });
     const hechos     = g.filter(r =>  estadoResidente(r.id, ambito).hecho);
-    const lleno = hechos.length === g.length && g.length > 0;
+    const anulados   = g.filter(r =>  estadoResidente(r.id, ambito).anulado);
+    const activos    = g.length - anulados.length;
+    const lleno = hechos.length === activos && activos > 0;
 
     html += `<section class="menu-grupo ${lleno ? 'lleno' : ''}">
       <div class="menu-grupo-head">
         <span class="menu-grupo-titulo">${o.icono} ${esc(o.nombre)}</span>
-        <span class="contador">${hechos.length} / ${g.length}</span>
+        <span class="contador">${hechos.length} / ${activos}</span>
       </div>`;
 
     pendientes.forEach(r => { html += filaMenuHTML(r, o, false, ambito); });
     if (hechos.length) {
       if (pendientes.length) html += `<div class="sub-sep">Servidos</div>`;
       hechos.forEach(r => { html += filaMenuHTML(r, o, true, ambito); });
+    }
+    if (anulados.length) {
+      html += `<div class="sub-sep">🚫 Anulados</div>`;
+      anulados.forEach(r => { html += filaMenuHTML(r, o, false, ambito, true); });
     }
     html += `</section>`;
   });
@@ -1583,7 +1632,9 @@ function prepararSwipe(wrap) {
   const id = wrap.dataset.id;
   const ambito = wrap.dataset.ambito;
   const completada = wrap.dataset.completado === 'true';
+  const anulada = wrap.dataset.anulado === 'true';
   const textoCompletar = wrap.dataset.textoCompletar || '✓ Completar';
+  const textoAnular = wrap.dataset.textoAnular || '🚫 Anular';
   let startX = 0, startY = 0, dx = 0, activo = false, eje = null, pid = null;
 
   function resetBg() {
@@ -1632,10 +1683,12 @@ function prepararSwipe(wrap) {
 
     if (dx > 4) {
       if (bg.classList.contains('izquierda')) bg.classList.remove('izquierda');
-      if (bg.textContent !== textoCompletar) bg.textContent = textoCompletar;
+      const txt = (completada || anulada) ? '↩ Recuperar' : textoCompletar;
+      if (bg.textContent !== txt) bg.textContent = txt;
     } else if (dx < -4) {
       if (!bg.classList.contains('izquierda')) bg.classList.add('izquierda');
-      if (bg.textContent !== '↩ Recuperar') bg.textContent = '↩ Recuperar';
+      const txt = (completada || anulada) ? '↩ Recuperar' : textoAnular;
+      if (bg.textContent !== txt) bg.textContent = txt;
     } else {
       resetBg();
     }
@@ -1652,24 +1705,28 @@ function prepararSwipe(wrap) {
     const ancho = wrap.offsetWidth || 320;
     card.style.transition = 'transform .3s cubic-bezier(.22,1,.36,1), opacity .3s ease';
 
-    if (dx > umbral && !completada) {
+    const terminar = (accion) => {
       vibrar(18);
-      card.style.transform = `translateX(${ancho}px)`;
+      card.style.transform = `translateX(${dx > 0 ? ancho : -ancho}px)`;
       card.style.opacity = '0';
       setTimeout(() => {
-        setHecho(id, ambito, true);
+        accion();
         if (ambito.startsWith('menu-')) renderMenus();
         else renderAseo();
       }, 190);
-    } else if (dx < -umbral && completada) {
-      vibrar(18);
-      card.style.transform = `translateX(${-ancho}px)`;
-      card.style.opacity = '0';
-      setTimeout(() => {
-        setHecho(id, ambito, false);
-        if (ambito.startsWith('menu-')) renderMenus();
-        else renderAseo();
-      }, 190);
+    };
+    if (completada || anulada) {
+      /* Servido/anulado: deslizar a cualquier lado recupera */
+      if (Math.abs(dx) > umbral) {
+        terminar(() => { setHecho(id, ambito, false); setAnulado(id, ambito, false); });
+      } else {
+        card.style.transform = 'translateX(0)';
+        resetBg();
+      }
+    } else if (dx > umbral) {
+      terminar(() => setHecho(id, ambito, true));
+    } else if (dx < -umbral) {
+      terminar(() => setAnulado(id, ambito, true));
     } else {
       card.style.transform = 'translateX(0)';
       resetBg();
@@ -1713,10 +1770,15 @@ function renderFiltros() {
    ===================================================================== */
 function renderGestion() {
   const cont = $('#vistaGestion');
+  const q = db.ui.busquedaGestion || '';
   let html = `<div class="gestion-intro">
       <h2>Gestión</h2>
       <p>Organiza plantas, zonas, funciones y residentes. Los datos se guardan solo en este dispositivo.</p>
-    </div>`;
+    </div>
+    <label class="buscador-gestion"><span aria-hidden="true">🔎</span>
+      <input id="buscarGestion" type="search" placeholder="Buscar residente por nombre o habitación"
+             aria-label="Buscar residente" value="${esc(q)}">
+    </label>`;
 
   if (!db.zonas.length) {
     html += `<div class="vacio">
@@ -1732,11 +1794,14 @@ function renderGestion() {
     .sort((a, b) => plantaDe(a).localeCompare(plantaDe(b), 'es', { numeric: true }) ||
                     a.nombre.localeCompare(b.nombre, 'es'))
     .forEach(z => {
+    const agrupadosZona = residentesAgrupadosZona(z)
+      .filter(g => coincideBusqueda(g.residente, q));
+    if (q && !agrupadosZona.length) return;
     if (plantaDe(z) !== plantaActual) {
       plantaActual = plantaDe(z);
       html += `<div class="planta-titulo">🏢 ${esc(plantaActual)}</div>`;
     }
-    const abierta = expandidos.has(z.id);
+    const abierta = q ? true : expandidos.has(z.id);
     const funciones = z.funciones || [];
 
     html += `<section class="bloque">
@@ -1752,7 +1817,7 @@ function renderGestion() {
     if (abierta) {
       html += `<div class="bloque-body">`;
 
-      const agrupados = residentesAgrupadosZona(z);
+      const agrupados = agrupadosZona;
       html += `<div class="turno-grupo">
         <div class="turno-grupo-head">
           <span>👤 Residentes</span>
@@ -1782,7 +1847,7 @@ function renderGestion() {
                  data-zona="${z.id}">+ Añadir residente</button>`;
       html += `</div>`;
 
-      ['manana', 'tarde'].forEach(turno => {
+      if (!q) ['manana', 'tarde'].forEach(turno => {
         const funcsDelTurno = funciones.filter(f => f.turno === turno);
         const info = TURNO_INFO[turno];
         html += `<div class="turno-grupo">
@@ -1824,6 +1889,11 @@ function renderGestion() {
       <button class="btn-peligro" data-accion="borrar-todo">🗑️ Borrar todos los datos</button>
     </div>`;
 
+  if (q && !html.includes('residente-fila')) {
+    html += `<div class="vacio"><span class="emoji">🔎</span>
+      <strong>Sin resultados</strong>
+      <p>Ningún residente coincide con «${esc(q)}».</p></div>`;
+  }
   cont.innerHTML = html;
 }
 
@@ -2315,6 +2385,15 @@ function alCambiarFiltro(campo, valor) {
 $('#buscarAseo').addEventListener('input', (e) => {
   db.ui.busquedaAseo = e.target.value;
   guardarDB(); renderAseo();
+});
+$('#vistaGestion').addEventListener('input', (e) => {
+  if (e.target.id !== 'buscarGestion') return;
+  db.ui.busquedaGestion = e.target.value;
+  guardarDB();
+  const pos = e.target.selectionStart;
+  renderGestion();
+  const input = $('#buscarGestion');
+  if (input) { input.focus(); try { input.setSelectionRange(pos, pos); } catch (_) {} }
 });
 $('#buscarMenus').addEventListener('input', (e) => {
   db.ui.busquedaMenus = e.target.value;

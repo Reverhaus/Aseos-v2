@@ -19,12 +19,14 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
   en la zona verde (o tocando el asa); el listado se desplaza aparte.
 - **Menús por turno** (desayuno/comida y merienda/cena) con grupos por tipo
   de dieta.
-- **Swipe** para marcar completado / deshacer.
+- **Swipe**: derecha marca completado/servido, izquierda **anula** la ficha
+  (residente ausente, sin contar como servido); sobre un completado o anulado,
+  deslizar a cualquier lado lo recupera.
 - **Botón de ducha** que se marca por defecto si al residente le toca ducha
   hoy (L·X·V o M·J·S) y se puede desmarcar manualmente.
 - **Incidencia** de deposición (💩).
 - **Tema día/noche** que interpola con el deslizamiento del selector.
-- **Gestión completa** de plantas, zonas, funciones y residentes.
+- **Gestión completa** de plantas, zonas, funciones y residentes con buscador de residentes.
 - **Residente agrupado**: una sola ficha por persona, con todas sus funciones
   de mañana y de tarde (puede estar en varias del mismo turno).
 - **Editor completo de residente** en apartado propio, con datos, funciones
