@@ -6,7 +6,7 @@
    - Al cambiar CACHE_VERSION, se limpian las cachés antiguas
    ===================================================================== */
 
-const CACHE_VERSION = 'aseo-v8';
+const CACHE_VERSION = 'aseo-v9';
 
 const APP_SHELL = [
   './',

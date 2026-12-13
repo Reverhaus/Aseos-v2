@@ -277,7 +277,8 @@ body::after{
   display:flex;align-items:center;
   font-weight:800;font-size:.95rem;padding:0 22px;
   background:#d4d800;color:#3c4000;justify-content:flex-start;
-  transition:background .18s ease, color .18s ease;
+  opacity:0;
+  transition:background .18s ease, color .18s ease, opacity .15s ease;
 }
 .swipe-bg.izquierda{background:#f2a31d;color:#4a2f00;justify-content:flex-end;}
 .swipe-bg.anular{background:#8a9290;color:#ffffff;justify-content:flex-end;}
@@ -382,13 +383,13 @@ body::after{
 }
 .menu-swipe.completado .chip-menu{outline:3px solid var(--oliva);outline-offset:-3px}
 /* Anuladas: gris neutro, sin ningún tinte verde */
-.menu-swipe.anulado .menu-fila{background:#e4e7e6 !important;opacity:.85}
+.menu-swipe.anulado .menu-fila{background:#e4e7e6 !important;opacity:1}
 .menu-swipe.anulado .hab{background:#d3d8d6 !important;color:#5f6966 !important}
 .menu-swipe.anulado .menu-info strong{color:#5f6966}
 .menu-swipe.anulado .menu-info small{color:#7c8582}
 .menu-swipe.anulado .chip-menu,.menu-swipe.anulado .icono-diabetico{
   background:#d3d8d6 !important;filter:grayscale(1);opacity:.65}
-.tarjeta.anulada{background:#e4e7e6 !important;border-left-color:#7c8582 !important;opacity:.9}
+.tarjeta.anulada{background:#e4e7e6 !important;border-left-color:#7c8582 !important;opacity:1}
 .tarjeta.anulada .hab{background:#d3d8d6 !important;color:#5f6966 !important}
 .tarjeta.anulada .nombre{color:#5f6966}
 .tarjeta.anulada .meta2{color:#7c8582}
@@ -1655,6 +1656,7 @@ function prepararSwipe(wrap) {
   function resetBg() {
     bg.classList.remove('izquierda', 'anular', 'recuperar');
     bg.textContent = '';
+    bg.style.opacity = '0';
   }
 
   function cancelarDrag() {
@@ -1696,6 +1698,7 @@ function prepararSwipe(wrap) {
     dx = Math.max(-tope, Math.min(tope, mx));
     card.style.transform = `translateX(${dx}px)`;
 
+    bg.style.opacity = String(Math.min(1, Math.abs(dx) / 40));
     if (Math.abs(dx) > 4) {
       const recuperar = completada || anulada;
       bg.classList.toggle('izquierda', dx < 0);
