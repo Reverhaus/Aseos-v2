@@ -31,7 +31,8 @@ El JSON de importación tiene esta forma:
               "menuDesayuno": "cafe" | "cacao" | "turmix",
               "menuComida":   "turmix" | "facil" | "basal",
               "menuMerienda": "cafe" | "cacao" | "turmix",
-              "menuCena":     "turmix" | "facil" | "basal"
+              "menuCena":     "turmix" | "facil" | "basal",
+              "diabetico":    true | false
             }
           ]
         }
@@ -75,6 +76,7 @@ tocan al importar (se conservan del dispositivo salvo que se incluyan).
 | `menuComida` | `"turmix"` \| `"facil"` \| `"basal"` | sí | Ver §4.5 |
 | `menuMerienda` | `"cafe"` \| `"cacao"` \| `"turmix"` | sí | Ver §4.5 |
 | `menuCena` | `"turmix"` \| `"facil"` \| `"basal"` | sí | Ver §4.5 |
+| `diabetico` | `true` \| `false` | recomendado | Marca 🩸 en Menús y Gestión. Si falta, se asume `false`. Ver §4.5 |
 
 ---
 
@@ -117,6 +119,15 @@ comida/cena:
 
 ⚠️ **`"turmix"` existe en ambos grupos**, pero NO uses `"facil"` en
 desayuno/merienda ni `"cafe"`/`"cacao"` en comida/cena.
+
+Cada comida es **independiente**: desayuno y merienda pueden ser distintos,
+y comida y cena también (p. ej. comida `"facil"` y cena `"turmix"`).
+
+### 3.5 `diabetico`
+- `true`  → el residente es diabético; la app lo marca con 🩸 en Menús y Gestión.
+- `false` → no diabético (valor por defecto si el campo falta).
+
+Es solo una marca rápida: la app **no** guarda notas de dieta ni observaciones.
 
 ---
 
@@ -173,11 +184,21 @@ Sinónimos:
 - Fácil / fácil masticación / blando / semiblanda → `"facil"`
 - Basal / normal / dieta normal / sin restricciones → `"basal"`
 
+Interpreta **cada comida por separado**: "café en desayuno y cacao en
+merienda" → `menuDesayuno: "cafe"`, `menuMerienda: "cacao"`. Si solo se
+indica una comida de la pareja (p. ej. "cena triturada"), aplica ese valor
+solo a esa comida y deja la otra por defecto, avisando.
+
+**Diabético**: "diabético/a", "diabetes", "dieta diabética" →
+`"diabetico": true`. Sin indicación → `false`. No inventes notas de dieta:
+la app no las guarda.
+
 **Si un residente no tiene menús indicados**, asigna valores por defecto:
 - `menuDesayuno: "cafe"`
 - `menuComida:   "basal"`
 - `menuMerienda: "cafe"`
 - `menuCena:     "basal"`
+- `diabetico:    false`
 
 Y avisa al usuario de que lo has hecho.
 
@@ -191,7 +212,8 @@ Si el listado informal no especifica zona/función:
 ### 4.7 Residentes duplicados
 Un mismo residente puede aparecer en **ambos turnos** (mañana y tarde) si
 así lo indica el usuario. En ese caso, duplica el objeto residente en cada
-función con **IDs distintos**. La app deduplica por `nombre + habitacion`
+función con **IDs distintos** y los **mismos menús y `diabetico`** en ambas
+copias. La app deduplica por `nombre + habitacion`
 en la vista de Menús, así que no habrá confusión.
 
 ### 4.8 Nombres y textos
@@ -216,9 +238,9 @@ en la vista de Menús, así que no habrá confusión.
 **Entrada del usuario:**
 ```
 Zona Norte:
-- 101 María López, ducha lunes miércoles y viernes, prioritaria, café y basal
+- 101 María López, ducha lunes miércoles y viernes, prioritaria, diabética, café y basal
 - 102 Antonio Ruiz, sin ducha especial, normal
-- 103 Carmen Díaz, MJS, comedor, cacao y triturada
+- 103 Carmen Díaz, MJS, comedor, cacao en desayuno, café en merienda, comida fácil y cena triturada
 ```
 
 **Salida esperada:**
@@ -243,7 +265,8 @@ Zona Norte:
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": true
             },
             {
               "id": "residente-002",
@@ -254,7 +277,8 @@ Zona Norte:
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": false
             },
             {
               "id": "residente-003",
@@ -263,9 +287,10 @@ Zona Norte:
               "modalidad": "M,J,S",
               "prioridad": "media",
               "menuDesayuno": "cacao",
-              "menuComida": "turmix",
+              "menuComida": "facil",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "turmix",
+              "diabetico": false
             }
           ]
         }
@@ -309,7 +334,8 @@ Planta 2: turno tarde Rosario (201) y Francisco (202), Rosario con ayuda comedor
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": false
             },
             {
               "id": "residente-002",
@@ -320,7 +346,8 @@ Planta 2: turno tarde Rosario (201) y Francisco (202), Rosario con ayuda comedor
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": false
             }
           ]
         }
@@ -344,7 +371,8 @@ Planta 2: turno tarde Rosario (201) y Francisco (202), Rosario con ayuda comedor
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": false
             },
             {
               "id": "residente-004",
@@ -355,7 +383,8 @@ Planta 2: turno tarde Rosario (201) y Francisco (202), Rosario con ayuda comedor
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": false
             }
           ]
         }
@@ -396,7 +425,8 @@ María López (101) está en mañana y en tarde. Ducha LXV. Normal.
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": false
             }
           ]
         },
@@ -414,7 +444,8 @@ María López (101) está en mañana y en tarde. Ducha LXV. Normal.
               "menuDesayuno": "cafe",
               "menuComida": "basal",
               "menuMerienda": "cafe",
-              "menuCena": "basal"
+              "menuCena": "basal",
+              "diabetico": false
             }
           ]
         }
@@ -438,13 +469,14 @@ Antes de entregar el JSON al usuario, verifica:
 - [ ] El objeto raíz tiene una clave `"zonas"` que es un array.
 - [ ] Cada zona tiene `id`, `nombre`, `funciones`.
 - [ ] Cada función tiene `id`, `nombre`, `turno`, `residentes`.
-- [ ] Cada residente tiene los 8 campos obligatorios.
+- [ ] Cada residente tiene los campos obligatorios y `diabetico` booleano.
 - [ ] Todos los IDs son únicos en todo el documento.
 - [ ] Todos los `turno` son `"manana"` o `"tarde"`.
 - [ ] Todos los `prioridad` son `"alta"`, `"media"` o `"normal"`.
 - [ ] Todos los `modalidad` son `"L,X,V"` o `"M,J,S"`.
 - [ ] `menuDesayuno` y `menuMerienda` solo usan `"cafe"`, `"cacao"` o `"turmix"`.
 - [ ] `menuComida` y `menuCena` solo usan `"turmix"`, `"facil"` o `"basal"`.
+- [ ] `diabetico` es `true` o `false` (sin comillas), nunca `"sí"`/`"no"`.
 - [ ] Los nombres están en su capitalización natural (no TODO MAYÚSCULAS).
 - [ ] No hay caracteres raros (mojibake, `\u00e1` en vez de `á`).
 - [ ] Has avisado al usuario de cualquier valor que hayas asumido por defecto.
@@ -486,6 +518,7 @@ Ejemplo de respuesta:
 | Usar `"lunes,miércoles,viernes"` | Usar `"L,X,V"` |
 | Poner `"prioridad": "Comedor"` | Usar `"media"` |
 | Poner `"menuComida": "cafe"` | Usar `"basal"` u otro de comida |
+| Poner `"diabetico": "sí"` | Usar booleano: `"diabetico": true` |
 | Repetir IDs | Generar IDs únicos |
 | Dejar `habitacion` como número | Convertir a string: `"101"` no `101` |
 | Devolver el JSON con comentarios `//` | El JSON debe ser puro, sin comentarios |

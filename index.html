@@ -285,6 +285,7 @@ body::after{
 .chip-prio-alta{background:var(--naranja-suave);color:var(--chip-prio-alta-txt);}
 .chip-prio-media{background:var(--chip-azul);color:var(--chip-azul-txt);}
 .chip-prio-normal{background:var(--verde-claro);color:var(--verde);}
+.chip-diabetico{background:var(--naranja-suave);color:var(--chip-prio-alta-txt);}
 .meta2{font-size:.76rem;color:var(--texto-suave);margin-top:6px;font-weight:700;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 
@@ -685,6 +686,7 @@ function migrarDB(d) {
         if (!r.menuComida)   r.menuComida   = 'basal';
         if (!r.menuMerienda) r.menuMerienda = 'cafe';
         if (!r.menuCena)     r.menuCena     = 'basal';
+        r.diabetico = r.diabetico === true;
       });
     });
   });
@@ -1358,7 +1360,9 @@ function renderResumenMenus(lista, tipo) {
     const extra = total ? ` <b>${done}/${total}</b>` : '';
     return `<span class="rm">${o.icono} ${esc(o.nombre)}${extra}</span>`;
   }).join('');
-  $('#resumenMenus').innerHTML = html;
+  const numDiabeticos = lista.filter(r => r.diabetico).length;
+  $('#resumenMenus').innerHTML = html +
+    (numDiabeticos ? `<span class="rm">🩸 Diabéticos <b>${numDiabeticos}</b></span>` : '');
 }
 
 function filaMenuHTML(r, opcion, completado, ambito) {
@@ -1373,6 +1377,7 @@ function filaMenuHTML(r, opcion, completado, ambito) {
         <strong>${esc(r.nombre)}</strong>
         <small>${esc(r.zonaNombre)}</small>
       </div>
+      ${r.diabetico ? '<span class="chip chip-diabetico">🩸 Diabético</span>' : ''}
       <span class="chip-menu">${opcion.icono} ${esc(opcion.nombre)}</span>
     </div>
   </div>`;
@@ -1618,7 +1623,7 @@ function renderGestion() {
           <div class="rf-hab">${esc(r.habitacion || '—')}</div>
           <div class="rf-info">
             <strong>${esc(r.nombre)}</strong>
-            <small>🚿 ${esc(r.modalidad || 'L,X,V')} · ${pInfo} ${esc(pTxt)}</small>
+            <small>🚿 ${esc(r.modalidad || 'L,X,V')} · ${pInfo} ${esc(pTxt)}${r.diabetico ? ' · 🩸 Diabético' : ''}</small>
             <small class="rf-funciones">🌅 ${g.funcionManana ? esc(g.funcionManana.nombre) : 'Sin función de mañana'}<br>🌆 ${g.funcionTarde ? esc(g.funcionTarde.nombre) : 'Sin función de tarde'}</small>
           </div>
           <button class="icono" data-accion="editar-residente" data-id="${r.id}"
@@ -1801,9 +1806,12 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
   let habitacion = base.habitacion || '';
   let modalidad = base.modalidad || 'L,X,V';
   let prioridad = base.prioridad || 'normal';
-  /* Alimentación enlazada: un selector actualiza ambas comidas. */
-  let menuDesayunoMerienda = base.menuDesayuno || 'cafe';
-  let menuComidaCena = base.menuComida || 'basal';
+  /* Alimentación separada: cada comida tiene su propio selector. */
+  let menuDesayuno = base.menuDesayuno || 'cafe';
+  let menuComida = base.menuComida || 'basal';
+  let menuMerienda = base.menuMerienda || 'cafe';
+  let menuCena = base.menuCena || 'basal';
+  let diabetico = base.diabetico === true;
   let funcionMananaId = grupo && grupo.funcionManana ? grupo.funcionManana.id : '';
   let funcionTardeId = grupo && grupo.funcionTarde ? grupo.funcionTarde.id : '';
   if (!grupo && funcionIdDefecto) {
@@ -1875,13 +1883,25 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
 
       <section class="bloque editor-seccion">
         <h3>🍽️ Alimentación</h3>
-        <div class="campo"><span>☕ Desayuno y merienda</span>
-          <div class="grupo-toggle menu">${btns(menuDesayunoMerienda, OPCIONES_DESAYUNO, 'menuDesayunoMerienda')}</div>
+        <div class="campo"><span>🥐 Desayuno</span>
+          <div class="grupo-toggle menu">${btns(menuDesayuno, OPCIONES_DESAYUNO, 'menuDesayuno')}</div>
         </div>
-        <div class="campo"><span>🍽️ Comida y cena</span>
-          <div class="grupo-toggle menu">${btns(menuComidaCena, OPCIONES_COMIDA, 'menuComidaCena')}</div>
+        <div class="campo"><span>🍽️ Comida</span>
+          <div class="grupo-toggle menu">${btns(menuComida, OPCIONES_COMIDA, 'menuComida')}</div>
         </div>
-        <p class="editor-ayuda">Cada selector actualiza ambas comidas: desayuno+merienda y comida+cena.</p>
+        <div class="campo"><span>🍪 Merienda</span>
+          <div class="grupo-toggle menu">${btns(menuMerienda, OPCIONES_DESAYUNO, 'menuMerienda')}</div>
+        </div>
+        <div class="campo"><span>🍲 Cena</span>
+          <div class="grupo-toggle menu">${btns(menuCena, OPCIONES_COMIDA, 'menuCena')}</div>
+        </div>
+        <div class="campo"><span>🩸 Diabético</span>
+          <div class="grupo-toggle">
+            <button type="button" data-grupo="diabetico" data-val="si" class="${diabetico ? 'activo' : ''}">Sí</button>
+            <button type="button" data-grupo="diabetico" data-val="no" class="${!diabetico ? 'activo' : ''}">No</button>
+          </div>
+        </div>
+        <p class="editor-ayuda">Cada comida se elige por separado.</p>
       </section>
 
       <p class="imp-msg err" id="eError"></p>
@@ -1907,8 +1927,11 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
         const g = b.dataset.grupo;
         if (g === 'modalidad') modalidad = b.dataset.val;
         else if (g === 'prioridad') prioridad = b.dataset.val;
-        else if (g === 'menuDesayunoMerienda') menuDesayunoMerienda = b.dataset.val;
-        else if (g === 'menuComidaCena') menuComidaCena = b.dataset.val;
+        else if (g === 'menuDesayuno') menuDesayuno = b.dataset.val;
+        else if (g === 'menuComida') menuComida = b.dataset.val;
+        else if (g === 'menuMerienda') menuMerienda = b.dataset.val;
+        else if (g === 'menuCena') menuCena = b.dataset.val;
+        else if (g === 'diabetico') diabetico = b.dataset.val === 'si';
         cont.querySelectorAll(`button[data-grupo="${g}"]`)
           .forEach(x => x.classList.toggle('activo', x === b));
       });
@@ -1947,10 +1970,7 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
     }
     const datos = {
       nombre, habitacion, modalidad, prioridad,
-      menuDesayuno: menuDesayunoMerienda,
-      menuMerienda: menuDesayunoMerienda,
-      menuComida: menuComidaCena,
-      menuCena: menuComidaCena
+      menuDesayuno, menuComida, menuMerienda, menuCena, diabetico
     };
     quitarCopiasOriginales();
     [['manana', funcionMananaId], ['tarde', funcionTardeId]].forEach(([turno, funcId]) => {
@@ -2004,7 +2024,8 @@ function cargarEjemplo() {
       menuDesayuno: des[Math.floor(Math.random() * des.length)],
       menuComida:   com[Math.floor(Math.random() * com.length)],
       menuMerienda: des[Math.floor(Math.random() * des.length)],
-      menuCena:     com[Math.floor(Math.random() * com.length)]
+      menuCena:     com[Math.floor(Math.random() * com.length)],
+      diabetico:    Math.random() < 0.3
     };
   };
   const ej = [

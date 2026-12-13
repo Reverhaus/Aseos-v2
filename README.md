@@ -23,8 +23,9 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
 - **Residente agrupado**: una sola ficha por persona, con función de mañana
   y función de tarde distintas si las tiene.
 - **Editor completo de residente** en apartado propio, con datos, funciones
-  de mañana/tarde y alimentación enlazada: desayuno+merienda y comida+cena
-  se actualizan con un solo selector cada pareja.
+  de mañana/tarde y alimentación separada: desayuno, comida, merienda y cena
+  se eligen cada una por su lado, más marca de **diabético** (🩸) visible en
+  Menús y en Gestión. Sin notas de dieta: es una chuleta rápida.
 - **Exportar / Importar** todos los datos en JSON.
 - **Reinicio diario automático**: los registros son del día y se limpian al
   cambiar la fecha. Los residentes se conservan.
