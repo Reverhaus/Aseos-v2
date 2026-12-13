@@ -73,6 +73,7 @@ body{
   font-size:17px;
   line-height:1.35;
   padding-top:var(--topbar-h, 260px);   /* ← reserva el hueco del topbar fixed */
+  transition:padding-top .32s cubic-bezier(.22,1,.36,1);
   padding-bottom:calc(104px + env(safe-area-inset-bottom));
   overscroll-behavior-y:contain;
   overflow-x:hidden;
@@ -141,25 +142,38 @@ body::after{
 /* ============================================================
    PANEL DESPLEGABLE
    ============================================================ */
+.topbar{ touch-action:none; }              /* arrastrar en el verde = desplegar/encoger */
+.topbar select,.topbar input,.topbar button{ touch-action:manipulation; }
+.topbar .orden{ touch-action:pan-x; }
 .topbar-panel{
   overflow:hidden;
-  /* la altura la controla JS · sin padding propio, el topbar ya tiene 16px */
   height:auto;
+  transition:height .32s cubic-bezier(.22,1,.36,1), opacity .25s ease;
 }
+.topbar.panel-cerrado .topbar-panel{ opacity:0; pointer-events:none; }
+.panel-asa{
+  display:block;margin:10px auto -6px;padding:6px 22px;cursor:grab;
+  touch-action:none;
+}
+.panel-asa::before{
+  content:'';display:block;width:46px;height:5px;border-radius:99px;
+  background:rgba(255,255,255,.45);
+}
+.panel-asa:active{cursor:grabbing}
 .topbar-panel[hidden]{display:none}
 
 /* Los controles del panel viven dentro del topbar (16px padding) */
-.topbar-panel .selector-turno{ margin:12px 0 0; }
-.topbar-panel .filtros{ padding:10px 0 0; }
-.topbar-panel .orden{ padding:10px 0 4px; }
-.topbar-panel .sub-tabs{ padding:10px 0 2px; }
+.topbar-panel .selector-turno{ margin:10px 0 0; }
+.topbar-panel .filtros{ padding:8px 0 0; }
+.topbar-panel .orden{ padding:8px 0 2px; }
+.topbar-panel .sub-tabs{ padding:8px 0 0; }
 
 /* ---------- Selector deslizable Mañana/Tarde ---------- */
 .selector-turno{
   position:relative;
   display:flex;align-items:center;
-  height:52px;
-  border-radius:16px;
+  height:44px;
+  border-radius:14px;
   background:var(--gris);
   padding:4px;
   touch-action:none;
@@ -187,7 +201,7 @@ body::after{
 
 .sub-tabs{display:flex;gap:6px}
 .sub-tabs button{
-  flex:1;padding:12px 8px;border-radius:14px;
+  flex:1;padding:9px 8px;border-radius:12px;
   background:var(--card);
   border:1.5px solid var(--gris);
   font-weight:800;color:var(--texto-suave);
@@ -198,20 +212,32 @@ body::after{
   background:var(--verde);border-color:var(--verde);color:var(--sobre-verde);
 }
 
-.filtros{display:flex;gap:8px}
-.filtros select,.filtros input{
-  flex:1;min-width:0;padding:12px;border-radius:14px;
+.filtros{display:flex;gap:7px}
+.filtros select{
+  flex:1;min-width:0;padding:9px 8px;border-radius:12px;
   border:1.5px solid var(--gris);
   background:var(--card);
-  font-weight:700;color:var(--verde);
+  font-weight:700;color:var(--verde);font-size:.88rem;
+  text-overflow:ellipsis;
 }
-.filtros input{font-weight:600;color:var(--texto)}
-.filtros input::placeholder{color:var(--texto-suave);font-weight:600}
+.buscador{
+  display:flex;align-items:center;gap:8px;margin-top:8px;
+  padding:0 14px;height:40px;border-radius:99px;
+  background:rgba(0,0,0,.22);
+  border:1.5px solid rgba(255,255,255,.28);
+}
+.buscador .lupa{font-size:.95rem;opacity:.9;flex:0 0 auto}
+.buscador input{
+  flex:1;min-width:0;border:none;background:none;outline:none;
+  color:#fff;font-weight:600;font-size:.95rem;padding:0;
+}
+.buscador input::placeholder{color:rgba(255,255,255,.65);font-weight:600}
+.buscador:focus-within{border-color:rgba(255,255,255,.65);background:rgba(0,0,0,.3)}
 .planta-titulo{padding:18px 18px 0;font-size:.9rem;font-weight:800;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.7px}
 .orden{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
 .orden::-webkit-scrollbar{display:none}
 .chip-orden{
-  flex:0 0 auto;padding:10px 15px;border-radius:99px;
+  flex:0 0 auto;padding:8px 13px;border-radius:99px;
   background:var(--card);
   border:1.5px solid var(--gris);
   font-weight:700;font-size:.88rem;color:var(--texto-suave);
@@ -562,11 +588,11 @@ label.btn-secundario{
     <div class="filtros">
       <select id="selPlanta" aria-label="Filtrar por planta"></select>
       <select id="selZona" aria-label="Filtrar por zona"></select>
-    </div>
-    <div class="filtros">
       <select id="selFuncion" aria-label="Filtrar por función"></select>
-      <input id="buscarAseo" type="search" placeholder="🔎 Buscar residente" aria-label="Buscar residente">
     </div>
+    <label class="buscador"><span class="lupa" aria-hidden="true">🔎</span>
+      <input id="buscarAseo" type="search" placeholder="Buscar por nombre o habitación" aria-label="Buscar residente">
+    </label>
     <div class="orden" id="chipsOrden"></div>
   </div>
 
@@ -581,12 +607,13 @@ label.btn-secundario{
     <div class="filtros">
       <select id="selPlantaMenu" aria-label="Filtrar por planta"></select>
       <select id="selZonaMenu" aria-label="Filtrar por zona"></select>
-    </div>
-    <div class="filtros">
       <select id="selFuncionMenu" aria-label="Filtrar por función"></select>
-      <input id="buscarMenus" type="search" placeholder="🔎 Buscar residente" aria-label="Buscar residente">
     </div>
+    <label class="buscador"><span class="lupa" aria-hidden="true">🔎</span>
+      <input id="buscarMenus" type="search" placeholder="Buscar por nombre o habitación" aria-label="Buscar residente">
+    </label>
   </div>
+  <button class="panel-asa" id="panelAsa" aria-label="Desplegar o encoger el menú superior" aria-expanded="true"></button>
 </header>
 
 <main id="vistaAseo">
@@ -690,7 +717,7 @@ function dbPorDefecto() {
       vista: 'aseo',
       turno: 'manana', turnoAseo: 'manana',
       menuComida: 'desayuno',
-      busquedaAseo: '', busquedaMenus: ''
+      busquedaAseo: '', busquedaMenus: '', panelAbierto: true
     }
   };
 }
@@ -1228,64 +1255,108 @@ function crearSlider(sel, onSnap) {
 }
 
 /* =====================================================================
-   PANEL DESPLEGABLE · motor de colapso por scroll
+   PANEL DESPLEGABLE · se despliega/encoge arrastrando en la zona verde
+   (el listado se desplaza con el dedo sobre el propio listado)
    ===================================================================== */
 let topbarPanelMaxH = 0;
+let topbarFijoH = 0;
 
 function panelActivo() {
   if (db.ui.vista === 'aseo')  return $('#panelAseo');
   if (db.ui.vista === 'menus') return $('#panelMenu');
   return null;
 }
+const panelAbierto = () => db.ui.panelAbierto !== false;
+
+function aplicarPanel() {
+  const header = $('#topbar');
+  const panel = panelActivo();
+  const asa = $('#panelAsa');
+  if (asa) {
+    asa.hidden = !panel;
+    asa.setAttribute('aria-expanded', panelAbierto() ? 'true' : 'false');
+  }
+  if (!panel) {
+    header.classList.remove('panel-cerrado');
+    document.documentElement.style.setProperty('--topbar-h', header.offsetHeight + 'px');
+    return;
+  }
+  const abierto = panelAbierto();
+  header.classList.toggle('panel-cerrado', !abierto);
+  panel.style.height = (abierto ? topbarPanelMaxH : 0) + 'px';
+  document.documentElement.style.setProperty(
+    '--topbar-h', (topbarFijoH + (abierto ? topbarPanelMaxH : 0)) + 'px');
+}
 
 function medirTopbar() {
   const header = $('#topbar');
   const panel = panelActivo();
+  if (!panel) { topbarPanelMaxH = 0; aplicarPanel(); return; }
 
-  if (!panel) {
-    topbarPanelMaxH = 0;
-    document.documentElement.style.setProperty('--topbar-h', header.offsetHeight + 'px');
-    return;
-  }
-
-  const prevH = panel.style.height;
-
-  /* Medir la parte fija con el panel a 0 */
+  const transicion = panel.style.transition;
+  panel.style.transition = 'none';
   panel.style.height = '0px';
-  const fixedH = header.offsetHeight;
-
-  /* Medir el panel natural */
+  topbarFijoH = header.offsetHeight;
   panel.style.height = 'auto';
-  const fullH = header.offsetHeight;
-  topbarPanelMaxH = Math.max(0, fullH - fixedH);
-
-  /* Reservar en el body la altura máxima (constante) */
-  document.documentElement.style.setProperty('--topbar-h', fullH + 'px');
-
-  /* Aplicar el estado según el scroll actual */
-  panel.style.height = prevH;   /* restaurar antes de recalcular */
-  actualizarPanel();
+  topbarPanelMaxH = Math.max(0, header.offsetHeight - topbarFijoH);
+  panel.style.transition = transicion;
+  aplicarPanel();
 }
 
-function actualizarPanel() {
-  const panel = panelActivo();
-  if (!panel) return;
-  const s = window.scrollY || window.pageYOffset || 0;
-  let h = topbarPanelMaxH - s;
-  if (h < 0) h = 0;
-  if (h > topbarPanelMaxH) h = topbarPanelMaxH;
-  panel.style.height = h + 'px';
-}
+/* Arrastre vertical sobre la zona verde (no sobre controles ni slider) */
+(function () {
+  const header = $('#topbar');
+  let inicio = null;
 
-let rafPanelPendiente = false;
-window.addEventListener('scroll', () => {
-  if (rafPanelPendiente) return;
-  rafPanelPendiente = true;
-  requestAnimationFrame(() => {
-    rafPanelPendiente = false;
-    actualizarPanel();
+  header.addEventListener('pointerdown', (e) => {
+    if (!panelActivo()) return;
+    if (e.target.closest('select, input, .selector-turno, .orden, .sub-tabs')) return;
+    if (e.target.closest('button') && !e.target.closest('#panelAsa')) return;
+    inicio = { x: e.clientX, y: e.clientY, id: e.pointerId,
+               h: panelActivo().offsetHeight, arrastrando: false };
   });
-}, { passive: true });
+
+  header.addEventListener('pointermove', (e) => {
+    if (!inicio || e.pointerId !== inicio.id) return;
+    const dx = e.clientX - inicio.x;
+    const dy = e.clientY - inicio.y;
+    if (!inicio.arrastrando) {
+      if (Math.abs(dy) < 10 || Math.abs(dy) <= Math.abs(dx)) return;
+      inicio.arrastrando = true;
+      panelActivo().style.transition = 'none';
+      document.body.style.transition = 'none';
+      try { header.setPointerCapture(e.pointerId); } catch (_) {}
+    }
+    const h = Math.max(0, Math.min(topbarPanelMaxH, inicio.h + dy));
+    panelActivo().style.height = h + 'px';
+    $('#topbar').classList.toggle('panel-cerrado', h < topbarPanelMaxH / 2);
+    document.documentElement.style.setProperty('--topbar-h', (topbarFijoH + h) + 'px');
+  });
+
+  const soltar = (e) => {
+    if (!inicio || e.pointerId !== inicio.id) return;
+    const eraArrastre = inicio.arrastrando;
+    inicio = null;
+    if (!eraArrastre) return;
+    const panel = panelActivo();
+    panel.style.transition = '';
+    document.body.style.transition = '';
+    db.ui.panelAbierto = panel.offsetHeight > topbarPanelMaxH / 2;
+    header.dataset.arrastreReciente = Date.now();
+    guardarDB();
+    aplicarPanel();
+  };
+  header.addEventListener('pointerup', soltar);
+  header.addEventListener('pointercancel', soltar);
+
+  $('#panelAsa').addEventListener('click', () => {
+    if (!panelActivo()) return;
+    if (Date.now() - Number(header.dataset.arrastreReciente || 0) < 350) return;
+    db.ui.panelAbierto = !panelAbierto();
+    guardarDB();
+    aplicarPanel();
+  });
+})();
 
 window.addEventListener('resize', () => {
   medirTopbar();
@@ -1619,11 +1690,11 @@ function renderFiltros() {
   if (db.ui.funcion !== 'todas' && !funciones.some(x => x.funcion.id === db.ui.funcion)) {
     db.ui.funcion = 'todas';
   }
-  const htmlPlantas = `<option value="todas">Todas las plantas</option>` +
+  const htmlPlantas = `<option value="todas">🏢 Planta: todas</option>` +
     plantas.map(pl => `<option value="${esc(pl)}">${esc(pl)}</option>`).join('');
-  const htmlZonas = `<option value="todas">Todas las zonas</option>` +
+  const htmlZonas = `<option value="todas">📍 Zona: todas</option>` +
     zonas.map(z => `<option value="${z.id}">${esc(z.nombre)}</option>`).join('');
-  const htmlFunciones = `<option value="todas">Todas las funciones</option>` +
+  const htmlFunciones = `<option value="todas">👥 Función: todas</option>` +
     funciones.map(({ zona, funcion }) =>
       `<option value="${funcion.id}">${db.ui.zona === 'todas' ? esc(zona.nombre) + ' · ' : ''}${esc(funcion.nombre)}</option>`).join('');
   [['#selPlanta', htmlPlantas, db.ui.planta], ['#selPlantaMenu', htmlPlantas, db.ui.planta],
@@ -2207,7 +2278,7 @@ function cambiarVista(vista) {
   if (vista === 'menus') { renderTabsMenu(); renderMenus(); }
   if (vista === 'gestion') renderGestion();
 
-  /* Subir al top para que el panel aparezca desplegado */
+  /* Subir al top al cambiar de sección */
   window.scrollTo(0, 0);
   medirTopbar();
   animarHacia(targetProgresoDeVista(vista));

@@ -15,6 +15,8 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
   habitación. El turno elegido se mantiene al cambiar entre Aseo y Menús.
 - **Filtros en cascada** planta → zona (UCC/UAD/UBA…) → función, y
   **buscador de residentes** en Aseo/Acostada y en Menús.
+- **Menú superior compacto** que se despliega y encoge arrastrando el dedo
+  en la zona verde (o tocando el asa); el listado se desplaza aparte.
 - **Menús por turno** (desayuno/comida y merienda/cena) con grupos por tipo
   de dieta.
 - **Swipe** para marcar completado / deshacer.
