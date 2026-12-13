@@ -11,7 +11,10 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
 
 ## ✨ Funcionalidades
 
-- **Aseo de mañana y tarde** con orden por prioridad, ducha o habitación.
+- **Aseo de mañana y Acostada de tarde** con orden por prioridad, ducha o
+  habitación. El turno elegido se mantiene al cambiar entre Aseo y Menús.
+- **Filtros en cascada** planta → zona (UCC/UAD/UBA…) → función, y
+  **buscador de residentes** en Aseo/Acostada y en Menús.
 - **Menús por turno** (desayuno/comida y merienda/cena) con grupos por tipo
   de dieta.
 - **Swipe** para marcar completado / deshacer.
@@ -19,9 +22,9 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
   hoy (L·X·V o M·J·S) y se puede desmarcar manualmente.
 - **Incidencia** de deposición (💩).
 - **Tema día/noche** que interpola con el deslizamiento del selector.
-- **Gestión completa** de zonas, funciones y residentes.
-- **Residente agrupado**: una sola ficha por persona, con función de mañana
-  y función de tarde distintas si las tiene.
+- **Gestión completa** de plantas, zonas, funciones y residentes.
+- **Residente agrupado**: una sola ficha por persona, con todas sus funciones
+  de mañana y de tarde (puede estar en varias del mismo turno).
 - **Editor completo de residente** en apartado propio, con datos, funciones
   de mañana/tarde y alimentación separada: desayuno, comida, merienda y cena
   se eligen cada una por su lado, más marca de **diabético** (🩸) visible en

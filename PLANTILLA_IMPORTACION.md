@@ -15,7 +15,8 @@ El JSON de importación tiene esta forma:
   "zonas": [
     {
       "id": "string-único",
-      "nombre": "Nombre de la zona",
+      "nombre": "UCC",
+      "planta": "2ª planta",
       "funciones": [
         {
           "id": "string-único",
@@ -53,7 +54,8 @@ tocan al importar (se conservan del dispositivo salvo que se incluyan).
 | Campo | Tipo | Obligatorio | Descripción |
 |---|---|---|---|
 | `id` | string | sí | Identificador único. Ver §4.1 |
-| `nombre` | string | sí | Nombre visible (ej. "Zona Norte", "Planta 2") |
+| `nombre` | string | sí | Nombre de la zona/unidad (ej. "UCC", "UAD", "UBA") |
+| `planta` | string | recomendado | Planta de la zona (ej. "2ª planta"). Si falta, se asume `"2ª planta"` |
 | `funciones` | array | sí (puede ser `[]`) | Funciones de la zona |
 
 ### Función (`funcion`)
@@ -202,18 +204,25 @@ la app no las guarda.
 
 Y avisa al usuario de que lo has hecho.
 
-### 4.6 Agrupar residentes por zona y función
-Si el listado informal no especifica zona/función:
+### 4.6 Agrupar residentes por planta, zona y función
+La jerarquía es **planta → zona → función**: cada zona lleva su `planta`
+(ej. `"2ª planta"`) y su nombre de unidad (ej. `"UCC"`, `"UAD"`, `"UBA"`).
+La app filtra en ese orden: planta, zona según la planta y función según
+las anteriores. Un mismo nombre de zona puede repetirse en plantas
+distintas (UCC en 2ª y en 3ª son zonas distintas, con IDs distintos).
+
+Si el listado informal no especifica planta/zona/función:
 1. Pregunta al usuario antes de inventar.
 2. Si el usuario dice "hazlo como veas", crea **una sola zona** llamada
-   `"General"` y **una sola función** por turno llamada `"Aseo de mañana"`
-   y `"Aseo de tarde"` (si hay residentes de ambos turnos).
+   `"General"` en `"2ª planta"` y **una sola función** por turno llamada
+   `"Aseo de mañana"` y `"Aseo de tarde"` (si hay residentes de ambos turnos).
 
 ### 4.7 Residentes duplicados
-Un mismo residente puede aparecer en **ambos turnos** (mañana y tarde) si
-así lo indica el usuario. En ese caso, duplica el objeto residente en cada
-función con **IDs distintos** y los **mismos menús y `diabetico`** en ambas
-copias. La app deduplica por `nombre + habitacion`
+Un mismo residente puede aparecer en **varias funciones**, incluso del mismo
+turno (p. ej. en dos listas de tarde), si así lo indica el usuario. En ese
+caso, duplica el objeto residente en cada función con **IDs distintos** y los
+**mismos menús y `diabetico`** en todas las copias. El editor permite marcar
+todas sus funciones, así que editarlo no pierde ninguna. La app deduplica por `nombre + habitacion`
 en la vista de Menús, así que no habrá confusión.
 
 ### 4.8 Nombres y textos
@@ -249,7 +258,8 @@ Zona Norte:
   "zonas": [
     {
       "id": "zona-norte",
-      "nombre": "Zona Norte",
+      "nombre": "UCC",
+      "planta": "2ª planta",
       "funciones": [
         {
           "id": "funcion-norte-manana",
@@ -318,7 +328,8 @@ Planta 2: turno tarde Rosario (201) y Francisco (202), Rosario con ayuda comedor
   "zonas": [
     {
       "id": "zona-planta-1",
-      "nombre": "Planta 1",
+      "nombre": "UCC",
+      "planta": "1ª planta",
       "funciones": [
         {
           "id": "funcion-planta-1-manana",
@@ -355,7 +366,8 @@ Planta 2: turno tarde Rosario (201) y Francisco (202), Rosario con ayuda comedor
     },
     {
       "id": "zona-planta-2",
-      "nombre": "Planta 2",
+      "nombre": "UAD",
+      "planta": "2ª planta",
       "funciones": [
         {
           "id": "funcion-planta-2-tarde",
@@ -410,6 +422,7 @@ María López (101) está en mañana y en tarde. Ducha LXV. Normal.
     {
       "id": "zona-general",
       "nombre": "General",
+      "planta": "2ª planta",
       "funciones": [
         {
           "id": "funcion-general-manana",
@@ -467,7 +480,7 @@ Antes de entregar el JSON al usuario, verifica:
 
 - [ ] Es JSON válido (puedes parsearlo con `JSON.parse`).
 - [ ] El objeto raíz tiene una clave `"zonas"` que es un array.
-- [ ] Cada zona tiene `id`, `nombre`, `funciones`.
+- [ ] Cada zona tiene `id`, `nombre`, `planta`, `funciones`.
 - [ ] Cada función tiene `id`, `nombre`, `turno`, `residentes`.
 - [ ] Cada residente tiene los campos obligatorios y `diabetico` booleano.
 - [ ] Todos los IDs son únicos en todo el documento.
@@ -524,3 +537,4 @@ Ejemplo de respuesta:
 | Devolver el JSON con comentarios `//` | El JSON debe ser puro, sin comentarios |
 | Devolver solo las zonas sin el wrapper `{ "zonas": [...] }` | Incluir siempre el objeto raíz |
 | Inventar zonas o funciones | Preguntar al usuario primero |
+| Poner la planta como nombre de zona (`"nombre": "2ª planta"`) | Zona = unidad (`"UCC"`), planta aparte (`"planta": "2ª planta"`) |

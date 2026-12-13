@@ -199,12 +199,15 @@ body::after{
 }
 
 .filtros{display:flex;gap:8px}
-.filtros select{
+.filtros select,.filtros input{
   flex:1;min-width:0;padding:12px;border-radius:14px;
   border:1.5px solid var(--gris);
   background:var(--card);
   font-weight:700;color:var(--verde);
 }
+.filtros input{font-weight:600;color:var(--texto)}
+.filtros input::placeholder{color:var(--texto-suave);font-weight:600}
+.planta-titulo{padding:18px 18px 0;font-size:.9rem;font-weight:800;color:var(--texto-suave);text-transform:uppercase;letter-spacing:.7px}
 .orden{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
 .orden::-webkit-scrollbar{display:none}
 .chip-orden{
@@ -524,6 +527,11 @@ label.btn-secundario{
 .campo select:focus{outline:none;border-color:var(--verde);background:var(--card);}
 .editor-acciones{display:flex;flex-direction:column;gap:10px;margin-top:16px}
 .rf-funciones{display:block;margin-top:3px}
+.lista-funciones{display:flex;flex-direction:column;gap:8px}
+.opcion-funcion{display:flex;align-items:center;gap:10px;padding:13px 14px;border-radius:14px;border:1.5px solid var(--gris);background:var(--fondo);font-weight:700;color:var(--texto);cursor:pointer}
+.opcion-funcion input{width:20px;height:20px;flex:none;accent-color:var(--verde)}
+.opcion-funcion:has(input:checked){border-color:var(--verde);background:var(--verde-claro)}
+.sin-funciones{font-size:.9rem;color:var(--texto-suave);margin:0}
 </style>
 </head>
 <body>
@@ -552,8 +560,12 @@ label.btn-secundario{
       <div class="etiq" data-val="tarde">🌆 Tardes</div>
     </div>
     <div class="filtros">
+      <select id="selPlanta" aria-label="Filtrar por planta"></select>
       <select id="selZona" aria-label="Filtrar por zona"></select>
+    </div>
+    <div class="filtros">
       <select id="selFuncion" aria-label="Filtrar por función"></select>
+      <input id="buscarAseo" type="search" placeholder="🔎 Buscar residente" aria-label="Buscar residente">
     </div>
     <div class="orden" id="chipsOrden"></div>
   </div>
@@ -567,7 +579,12 @@ label.btn-secundario{
     </div>
     <div class="sub-tabs" id="tabsMenuComida"></div>
     <div class="filtros">
+      <select id="selPlantaMenu" aria-label="Filtrar por planta"></select>
       <select id="selZonaMenu" aria-label="Filtrar por zona"></select>
+    </div>
+    <div class="filtros">
+      <select id="selFuncionMenu" aria-label="Filtrar por función"></select>
+      <input id="buscarMenus" type="search" placeholder="🔎 Buscar residente" aria-label="Buscar residente">
     </div>
   </div>
 </header>
@@ -597,7 +614,7 @@ label.btn-secundario{
 <main id="vistaEditorResidente" hidden></main>
 
 <nav class="tabbar">
-  <button data-tab="aseo" class="activo"><span class="ic" aria-hidden="true">🧼</span>Aseo</button>
+  <button data-tab="aseo" id="tabAseo" class="activo"><span class="ic" aria-hidden="true">🧼</span><span id="tabAseoTexto">Aseo</span></button>
   <button data-tab="menus"><span class="ic" aria-hidden="true">🍽️</span>Menús</button>
   <button data-tab="gestion"><span class="ic" aria-hidden="true">⚙️</span>Gestión</button>
 </nav>
@@ -668,17 +685,19 @@ function dbPorDefecto() {
     zonas: [],
     registro: {},
     ui: {
-      zona: 'todas', funcion: 'todas', orden: 'prioridad', hintVisto: false,
+      planta: 'todas', zona: 'todas', funcion: 'todas',
+      orden: 'prioridad', hintVisto: false,
       vista: 'aseo',
-      turnoAseo: 'manana',
+      turno: 'manana', turnoAseo: 'manana',
       menuComida: 'desayuno',
-      zonaMenu: 'todas'
+      busquedaAseo: '', busquedaMenus: ''
     }
   };
 }
 
 function migrarDB(d) {
   (d.zonas || []).forEach(z => {
+    if (!z.planta) z.planta = '2ª planta';
     (z.funciones || []).forEach(f => {
       if (!f.turno) f.turno = 'manana';
       (f.residentes || []).forEach(r => {
@@ -705,7 +724,17 @@ function cargarDB() {
         ui: { ...base.ui, ...(d.ui || {}) }
       };
       if (!TIPOS_MENU[db.ui.menuComida]) db.ui.menuComida = 'desayuno';
-      if (!TURNO_INFO[db.ui.turnoAseo]) db.ui.turnoAseo = 'manana';
+      if (!TURNO_INFO[db.ui.turno]) db.ui.turno = db.ui.turnoAseo || TIPOS_MENU[db.ui.menuComida].turno;
+      if (!TURNO_INFO[db.ui.turno]) db.ui.turno = 'manana';
+      db.ui.turnoAseo = db.ui.turno;
+      if (TIPOS_MENU[db.ui.menuComida].turno !== db.ui.turno) {
+        db.ui.menuComida = { desayuno: 'merienda', merienda: 'desayuno',
+                             comida: 'cena', cena: 'comida' }[db.ui.menuComida];
+      }
+      if (db.ui.zonaMenu && db.ui.zonaMenu !== 'todas' && db.ui.zona === 'todas') {
+        db.ui.zona = db.ui.zonaMenu;
+      }
+      delete db.ui.zonaMenu;
       if (!['aseo', 'menus', 'gestion'].includes(db.ui.vista)) db.ui.vista = 'aseo';
       return migrarDB(db);
     }
@@ -779,6 +808,40 @@ function toggleDuchaSaltada(id, ambito) {
 }
 
 const buscarZona = (id) => db.zonas.find(z => z.id === id);
+const plantaDe = (z) => z.planta || '2ª planta';
+const etiquetaZona = (z) => plantaDe(z) + ' · ' + z.nombre;
+function plantasDisponibles() {
+  return Array.from(new Set((db.zonas || []).map(plantaDe)))
+    .sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+}
+function zonasFiltradas() {
+  return (db.zonas || []).filter(z =>
+    db.ui.planta === 'todas' || plantaDe(z) === db.ui.planta);
+}
+function funcionesFiltradas(turno) {
+  const out = [];
+  zonasFiltradas().forEach(z => {
+    if (db.ui.zona !== 'todas' && z.id !== db.ui.zona) return;
+    (z.funciones || []).forEach(f => { if (f.turno === turno) out.push({ zona: z, funcion: f }); });
+  });
+  return out;
+}
+function normalizarTexto(t) {
+  return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function coincideBusqueda(r, q) {
+  const texto = normalizarTexto(q).trim();
+  if (!texto) return true;
+  return normalizarTexto(r.nombre).includes(texto) ||
+         normalizarTexto(r.habitacion).includes(texto);
+}
+function actualizarEtiquetaAseo() {
+  const tarde = db.ui.turno === 'tarde';
+  const tab = $('#tabAseo');
+  if (!tab) return;
+  tab.querySelector('.ic').textContent = tarde ? '🛏️' : '🧼';
+  $('#tabAseoTexto').textContent = tarde ? 'Acostada' : 'Aseo';
+}
 function buscarFuncion(zonaId, funcId) {
   const z = buscarZona(zonaId);
   return z ? (z.funciones || []).find(f => f.id === funcId) : null;
@@ -786,15 +849,16 @@ function buscarFuncion(zonaId, funcId) {
 
 function residentesDeTurno(turno) {
   const out = [];
-  (db.zonas || []).forEach(z => {
+  zonasFiltradas().forEach(z => {
     if (db.ui.zona !== 'todas' && z.id !== db.ui.zona) return;
     (z.funciones || []).forEach(f => {
       if (f.turno !== turno) return;
       if (db.ui.funcion !== 'todas' && f.id !== db.ui.funcion) return;
       (f.residentes || []).forEach(r => {
+        if (!coincideBusqueda(r, db.ui.busquedaAseo)) return;
         out.push({
           ...r,
-          zonaId: z.id, zonaNombre: z.nombre,
+          zonaId: z.id, zonaNombre: etiquetaZona(z),
           funcionId: f.id, funcionNombre: f.nombre
         });
       });
@@ -803,17 +867,23 @@ function residentesDeTurno(turno) {
   return out;
 }
 
-function residentesUnicosZona(zonaId) {
+/* Residentes para Menús según planta/zona/función y buscador.
+   Sin función elegida se deduplica por persona; con función, solo esa. */
+function residentesMenu() {
   const vistos = new Set();
   const out = [];
-  (db.zonas || []).forEach(z => {
-    if (zonaId !== 'todas' && z.id !== zonaId) return;
-    (z.funciones || []).forEach(f => (f.residentes || []).forEach(r => {
-      const key = (r.nombre || '') + '|' + (r.habitacion || '');
-      if (vistos.has(key)) return;
-      vistos.add(key);
-      out.push({ ...r, zonaId: z.id, zonaNombre: z.nombre });
-    }));
+  zonasFiltradas().forEach(z => {
+    if (db.ui.zona !== 'todas' && z.id !== db.ui.zona) return;
+    (z.funciones || []).forEach(f => {
+      if (db.ui.funcion !== 'todas' && f.id !== db.ui.funcion) return;
+      (f.residentes || []).forEach(r => {
+        if (!coincideBusqueda(r, db.ui.busquedaMenus)) return;
+        const key = (r.nombre || '') + '|' + (r.habitacion || '');
+        if (vistos.has(key)) return;
+        vistos.add(key);
+        out.push({ ...r, zonaId: z.id, zonaNombre: etiquetaZona(z) });
+      });
+    });
   });
   return out;
 }
@@ -834,13 +904,13 @@ function residentesAgrupadosZona(zona) {
       if (!grupos.has(clave)) {
         grupos.set(clave, {
           clave, zonaId: zona.id, residente: r,
-          funcionManana: null, funcionTarde: null, copias: []
+          funcionesManana: [], funcionesTarde: [], copias: []
         });
       }
       const g = grupos.get(clave);
       g.copias.push({ funcion: f, residente: r });
-      if (f.turno === 'manana' && !g.funcionManana) g.funcionManana = f;
-      if (f.turno === 'tarde' && !g.funcionTarde) g.funcionTarde = f;
+      if (f.turno === 'manana' && !g.funcionesManana.includes(f)) g.funcionesManana.push(f);
+      if (f.turno === 'tarde' && !g.funcionesTarde.includes(f)) g.funcionesTarde.push(f);
       /* La copia de mañana manda para ducha; si no hay, la primera. */
       if (f.turno === 'manana') g.residente = r;
     });
@@ -1035,11 +1105,11 @@ function actualizarTitulo(t) {
     return;
   }
   if (vista === 'aseo') {
-    const txt = t > 0.5 ? 'Aseo de Tarde' : 'Aseo de Mañana';
+    const txt = t > 0.5 ? 'Acostada' : 'Aseo de Mañana';
     if (t1.textContent !== txt) t1.textContent = txt;
     const logo = $('#logoApp');
     if (logo) {
-      const target = t > 0.5 ? '🌙' : '🧼';
+      const target = t > 0.5 ? '🛏️' : '🧼';
       if (logo.textContent !== target) logo.textContent = target;
     }
     return;
@@ -1267,7 +1337,7 @@ function tarjetaAseoHTML(r, completado, turno) {
 }
 
 function renderChipsOrden() {
-  const turno = db.ui.turnoAseo;
+  const turno = db.ui.turno;
   const chips = [
     { id: 'prioridad', txt: '⚡ Prioridad' },
     ...(turno === 'manana' ? [{ id: 'ducha', txt: '🚿 Ducha hoy' }] : []),
@@ -1281,7 +1351,7 @@ function renderChipsOrden() {
 }
 
 function renderAseo() {
-  const turno = db.ui.turnoAseo;
+  const turno = db.ui.turno;
   const lista = ordenar(residentesDeTurno(turno), db.ui.orden, turno);
   const pendientes = lista.filter(r => !estadoResidente(r.id, turno).hecho);
   const hechos = lista.filter(r => estadoResidente(r.id, turno).hecho);
@@ -1336,11 +1406,6 @@ function renderTabsMenu() {
     `<button data-comida="${k}" class="${db.ui.menuComida === k ? 'activo' : ''}">${t.icono} ${t.nombre}</button>`
   ).join('');
 
-  const sel = $('#selZonaMenu');
-  sel.innerHTML = `<option value="todas">Todas las zonas</option>` +
-    db.zonas.map(z => `<option value="${z.id}">${esc(z.nombre)}</option>`).join('');
-  if (!db.zonas.some(z => z.id === db.ui.zonaMenu)) db.ui.zonaMenu = 'todas';
-  sel.value = db.ui.zonaMenu;
 }
 
 function renderResumenMenus(lista, tipo) {
@@ -1387,7 +1452,7 @@ function renderMenus() {
   const tipo = db.ui.menuComida;
   const t = TIPOS_MENU[tipo];
   const ambito = 'menu-' + tipo;
-  const lista = residentesUnicosZona(db.ui.zonaMenu);
+  const lista = residentesMenu();
 
   renderResumenMenus(lista, tipo);
 
@@ -1546,28 +1611,30 @@ function prepararSwipe(wrap) {
 }
 
 function renderFiltros() {
-  const selZ = $('#selZona');
-  const selF = $('#selFuncion');
-
-  selZ.innerHTML = `<option value="todas">Todas las zonas</option>` +
-    db.zonas.map(z => `<option value="${z.id}">${esc(z.nombre)}</option>`).join('');
-  if (!db.zonas.some(z => z.id === db.ui.zona)) db.ui.zona = 'todas';
-  selZ.value = db.ui.zona;
-
-  let funciones = [];
-  const turno = db.ui.turnoAseo;
-  if (db.ui.zona === 'todas') {
-    db.zonas.forEach(z => (z.funciones || []).forEach(f => {
-      if (f.turno === turno) funciones.push(f);
-    }));
-  } else {
-    const z = buscarZona(db.ui.zona);
-    funciones = ((z && z.funciones) || []).filter(f => f.turno === turno);
+  const plantas = plantasDisponibles();
+  if (db.ui.planta !== 'todas' && !plantas.includes(db.ui.planta)) db.ui.planta = 'todas';
+  const zonas = zonasFiltradas();
+  if (db.ui.zona !== 'todas' && !zonas.some(z => z.id === db.ui.zona)) db.ui.zona = 'todas';
+  const funciones = funcionesFiltradas(db.ui.turno);
+  if (db.ui.funcion !== 'todas' && !funciones.some(x => x.funcion.id === db.ui.funcion)) {
+    db.ui.funcion = 'todas';
   }
-  selF.innerHTML = `<option value="todas">Todas las funciones</option>` +
-    funciones.map(f => `<option value="${f.id}">${esc(f.nombre)}</option>`).join('');
-  if (!funciones.some(f => f.id === db.ui.funcion)) db.ui.funcion = 'todas';
-  selF.value = db.ui.funcion;
+  const htmlPlantas = `<option value="todas">Todas las plantas</option>` +
+    plantas.map(pl => `<option value="${esc(pl)}">${esc(pl)}</option>`).join('');
+  const htmlZonas = `<option value="todas">Todas las zonas</option>` +
+    zonas.map(z => `<option value="${z.id}">${esc(z.nombre)}</option>`).join('');
+  const htmlFunciones = `<option value="todas">Todas las funciones</option>` +
+    funciones.map(({ zona, funcion }) =>
+      `<option value="${funcion.id}">${db.ui.zona === 'todas' ? esc(zona.nombre) + ' · ' : ''}${esc(funcion.nombre)}</option>`).join('');
+  [['#selPlanta', htmlPlantas, db.ui.planta], ['#selPlantaMenu', htmlPlantas, db.ui.planta],
+   ['#selZona', htmlZonas, db.ui.zona], ['#selZonaMenu', htmlZonas, db.ui.zona],
+   ['#selFuncion', htmlFunciones, db.ui.funcion], ['#selFuncionMenu', htmlFunciones, db.ui.funcion]
+  ].forEach(([sel, html, val]) => {
+    const el = $(sel);
+    if (el) { el.innerHTML = html; el.value = val; }
+  });
+  const bA = $('#buscarAseo'); if (bA && bA.value !== db.ui.busquedaAseo) bA.value = db.ui.busquedaAseo;
+  const bM = $('#buscarMenus'); if (bM && bM.value !== db.ui.busquedaMenus) bM.value = db.ui.busquedaMenus;
 }
 
 /* =====================================================================
@@ -1577,7 +1644,7 @@ function renderGestion() {
   const cont = $('#vistaGestion');
   let html = `<div class="gestion-intro">
       <h2>Gestión</h2>
-      <p>Organiza zonas, funciones y residentes. Los datos se guardan solo en este dispositivo.</p>
+      <p>Organiza plantas, zonas, funciones y residentes. Los datos se guardan solo en este dispositivo.</p>
     </div>`;
 
   if (!db.zonas.length) {
@@ -1589,7 +1656,15 @@ function renderGestion() {
     </div>`;
   }
 
-  db.zonas.forEach(z => {
+  let plantaActual = null;
+  db.zonas.slice()
+    .sort((a, b) => plantaDe(a).localeCompare(plantaDe(b), 'es', { numeric: true }) ||
+                    a.nombre.localeCompare(b.nombre, 'es'))
+    .forEach(z => {
+    if (plantaDe(z) !== plantaActual) {
+      plantaActual = plantaDe(z);
+      html += `<div class="planta-titulo">🏢 ${esc(plantaActual)}</div>`;
+    }
     const abierta = expandidos.has(z.id);
     const funciones = z.funciones || [];
 
@@ -1624,7 +1699,7 @@ function renderGestion() {
           <div class="rf-info">
             <strong>${esc(r.nombre)}</strong>
             <small>🚿 ${esc(r.modalidad || 'L,X,V')} · ${pInfo} ${esc(pTxt)}${r.diabetico ? ' · 🩸 Diabético' : ''}</small>
-            <small class="rf-funciones">🌅 ${g.funcionManana ? esc(g.funcionManana.nombre) : 'Sin función de mañana'}<br>🌆 ${g.funcionTarde ? esc(g.funcionTarde.nombre) : 'Sin función de tarde'}</small>
+            <small class="rf-funciones">🌅 ${g.funcionesManana.length ? g.funcionesManana.map(f => esc(f.nombre)).join(' · ') : 'Sin función de mañana'}<br>🌆 ${g.funcionesTarde.length ? g.funcionesTarde.map(f => esc(f.nombre)).join(' · ') : 'Sin función de tarde'}</small>
           </div>
           <button class="icono" data-accion="editar-residente" data-id="${r.id}"
                   data-zona="${z.id}" aria-label="Editar residente">✏️</button>
@@ -1706,8 +1781,15 @@ document.addEventListener('keydown', (ev) => {
 function modalZona(zona) {
   abrirModal(`
     <h3 class="modal-titulo">${zona ? 'Editar zona' : 'Nueva zona'}</h3>
+    <label class="campo"><span>Planta</span>
+      <input id="mPlanta" type="text" autocomplete="off" placeholder="Ej. 2ª planta"
+             list="plantasExistentes" value="${zona ? esc(plantaDe(zona)) : '2ª planta'}">
+      <datalist id="plantasExistentes">
+        ${plantasDisponibles().map(pl => `<option value="${esc(pl)}">`).join('')}
+      </datalist>
+    </label>
     <label class="campo"><span>Nombre de la zona</span>
-      <input id="mNombre" type="text" autocomplete="off" placeholder="Ej. Zona Norte"
+      <input id="mNombre" type="text" autocomplete="off" placeholder="Ej. UCC, UAD, UBA…"
              value="${zona ? esc(zona.nombre) : ''}">
     </label>
     <div class="modal-botones">
@@ -1718,9 +1800,10 @@ function modalZona(zona) {
     input.focus();
     const guardar = () => {
       const nombre = input.value.trim();
+      const planta = caja.querySelector('#mPlanta').value.trim() || '2ª planta';
       if (!nombre) { input.focus(); return; }
-      if (zona) zona.nombre = nombre;
-      else db.zonas.push({ id: uid(), nombre, funciones: [] });
+      if (zona) { zona.nombre = nombre; zona.planta = planta; }
+      else db.zonas.push({ id: uid(), nombre, planta, funciones: [] });
       guardarDB(); cerrarModal(); renderFiltros(); renderGestion(); renderTabsMenu();
       medirTopbar();
     };
@@ -1739,7 +1822,7 @@ function modalFuncion(zonaId, funcion, turnoDefecto) {
 
   abrirModal(`
     <h3 class="modal-titulo">${funcion ? 'Editar función' : 'Nueva función'}</h3>
-    <p class="modal-ayuda">Zona: <b>${esc(zona.nombre)}</b></p>
+    <p class="modal-ayuda">Zona: <b>${esc(etiquetaZona(zona))}</b></p>
     <label class="campo"><span>Nombre de la función</span>
       <input id="mNombre" type="text" autocomplete="off" placeholder="Ej. Aseo de mañana"
              value="${funcion ? esc(funcion.nombre) : ''}">
@@ -1795,11 +1878,9 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
   const base = grupo ? grupo.residente : {};
   const zonaOriginalId = zona.id;
   const claveOriginal = grupo ? grupo.clave : null;
-  const idsPorTurno = {};
+  const idsPorFuncion = {};
   if (grupo) {
-    grupo.copias.forEach(c => {
-      if (!idsPorTurno[c.funcion.turno]) idsPorTurno[c.funcion.turno] = c.residente.id;
-    });
+    grupo.copias.forEach(c => { idsPorFuncion[c.funcion.id] = c.residente.id; });
   }
 
   let nombre = base.nombre || '';
@@ -1812,22 +1893,23 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
   let menuMerienda = base.menuMerienda || 'cafe';
   let menuCena = base.menuCena || 'basal';
   let diabetico = base.diabetico === true;
-  let funcionMananaId = grupo && grupo.funcionManana ? grupo.funcionManana.id : '';
-  let funcionTardeId = grupo && grupo.funcionTarde ? grupo.funcionTarde.id : '';
-  if (!grupo && funcionIdDefecto) {
-    const fDef = buscarFuncion(zona.id, funcionIdDefecto);
-    if (fDef && fDef.turno === 'manana') funcionMananaId = fDef.id;
-    if (fDef && fDef.turno === 'tarde') funcionTardeId = fDef.id;
+  /* Una persona puede estar en varias funciones del mismo turno
+     (p. ej. dos listas de acostadas): se marcan todas las que tenga. */
+  const funcionesSeleccionadas = new Set(
+    grupo ? grupo.copias.map(c => c.funcion.id) : []);
+  if (!grupo && funcionIdDefecto && buscarFuncion(zona.id, funcionIdDefecto)) {
+    funcionesSeleccionadas.add(funcionIdDefecto);
   }
 
   const cont = $('#vistaEditorResidente');
 
-  function opcionesFuncion(turno, seleccionada) {
-    const sin = turno === 'manana' ? 'Sin función de mañana' : 'Sin función de tarde';
-    return `<option value="">${sin}</option>` +
-      (zona.funciones || []).filter(f => f.turno === turno)
-        .map(f => `<option value="${f.id}" ${f.id === seleccionada ? 'selected' : ''}>${esc(f.nombre)}</option>`)
-        .join('');
+  function opcionesFuncion(turno) {
+    const funcs = (zona.funciones || []).filter(f => f.turno === turno);
+    if (!funcs.length) return '<p class="sin-funciones">No hay funciones de este turno en la zona.</p>';
+    return funcs.map(f => `<label class="opcion-funcion">
+        <input type="checkbox" data-funcion="${f.id}" ${funcionesSeleccionadas.has(f.id) ? 'checked' : ''}>
+        <span>${esc(f.nombre)}</span>
+      </label>`).join('');
   }
   function btns(actual, opciones, grupoNombre) {
     return Object.entries(opciones).map(([k, o]) =>
@@ -1841,7 +1923,7 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
         <button class="icono" id="eVolver" aria-label="Volver">←</button>
         <h2>${grupo ? 'Editar residente' : 'Nuevo residente'}</h2>
       </div>
-      <p class="editor-ayuda">Una sola ficha por persona. Puede tener una función de mañana y otra distinta de tarde.</p>
+      <p class="editor-ayuda">Una sola ficha por persona. Puede tener varias funciones de mañana y varias de tarde; marca todas las suyas.</p>
 
       <section class="bloque editor-seccion">
         <h3>Datos</h3>
@@ -1851,9 +1933,12 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
         <label class="campo"><span>Habitación</span>
           <input id="eHab" type="text" autocomplete="off" placeholder="Ej. 214" value="${esc(habitacion)}">
         </label>
-        <label class="campo"><span>Zona</span>
+        <label class="campo"><span>Planta · Zona</span>
           <select id="eZona">
-            ${db.zonas.map(z => `<option value="${z.id}" ${z.id === zona.id ? 'selected' : ''}>${esc(z.nombre)}</option>`).join('')}
+            ${plantasDisponibles().map(pl => `<optgroup label="${esc(pl)}">` +
+              db.zonas.filter(z => plantaDe(z) === pl)
+                .map(z => `<option value="${z.id}" ${z.id === zona.id ? 'selected' : ''}>${esc(z.nombre)}</option>`).join('') +
+              '</optgroup>').join('')}
           </select>
         </label>
         <div class="campo"><span>Modalidad de ducha</span>
@@ -1873,12 +1958,12 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
 
       <section class="bloque editor-seccion">
         <h3>Funciones</h3>
-        <label class="campo"><span>🌅 Función de mañana</span>
-          <select id="eFuncionManana">${opcionesFuncion('manana', funcionMananaId)}</select>
-        </label>
-        <label class="campo"><span>🌆 Función de tarde</span>
-          <select id="eFuncionTarde">${opcionesFuncion('tarde', funcionTardeId)}</select>
-        </label>
+        <div class="campo"><span>🌅 Funciones de mañana</span>
+          <div class="lista-funciones">${opcionesFuncion('manana')}</div>
+        </div>
+        <div class="campo"><span>🌆 Funciones de tarde</span>
+          <div class="lista-funciones">${opcionesFuncion('tarde')}</div>
+        </div>
       </section>
 
       <section class="bloque editor-seccion">
@@ -1917,9 +2002,12 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
     cont.querySelector('#eZona').addEventListener('change', (ev) => {
       nombre = cont.querySelector('#eNombre').value;
       habitacion = cont.querySelector('#eHab').value;
+      sincronizarFunciones();
       zona = buscarZona(ev.target.value) || zona;
-      if (!(zona.funciones || []).some(f => f.id === funcionMananaId)) funcionMananaId = '';
-      if (!(zona.funciones || []).some(f => f.id === funcionTardeId)) funcionTardeId = '';
+      const idsZona = new Set((zona.funciones || []).map(f => f.id));
+      [...funcionesSeleccionadas].forEach(id => {
+        if (!idsZona.has(id)) funcionesSeleccionadas.delete(id);
+      });
       renderEditor();
     });
     cont.querySelectorAll('button[data-grupo]').forEach(b => {
@@ -1950,14 +2038,20 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
     });
   }
 
+  function sincronizarFunciones() {
+    cont.querySelectorAll('input[data-funcion]').forEach(chk => {
+      if (chk.checked) funcionesSeleccionadas.add(chk.dataset.funcion);
+      else funcionesSeleccionadas.delete(chk.dataset.funcion);
+    });
+  }
+
   function guardar() {
     nombre = cont.querySelector('#eNombre').value.trim();
     habitacion = cont.querySelector('#eHab').value.trim();
-    funcionMananaId = cont.querySelector('#eFuncionManana').value;
-    funcionTardeId = cont.querySelector('#eFuncionTarde').value;
+    sincronizarFunciones();
     const error = cont.querySelector('#eError');
     if (!nombre) { error.textContent = 'Falta el nombre.'; cont.querySelector('#eNombre').focus(); return; }
-    if (!funcionMananaId && !funcionTardeId) {
+    if (!funcionesSeleccionadas.size) {
       error.textContent = 'Elige al menos una función, de mañana o de tarde.';
       return;
     }
@@ -1973,12 +2067,11 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
       menuDesayuno, menuComida, menuMerienda, menuCena, diabetico
     };
     quitarCopiasOriginales();
-    [['manana', funcionMananaId], ['tarde', funcionTardeId]].forEach(([turno, funcId]) => {
-      if (!funcId) return;
+    funcionesSeleccionadas.forEach(funcId => {
       const f = buscarFuncion(zona.id, funcId);
       if (!f) return;
       f.residentes = f.residentes || [];
-      f.residentes.push({ id: idsPorTurno[turno] || uid(), ...datos });
+      f.residentes.push({ id: idsPorFuncion[funcId] || uid(), ...datos });
     });
     guardarDB();
     cerrarEditorResidente();
@@ -2030,7 +2123,7 @@ function cargarEjemplo() {
   };
   const ej = [
     {
-      nombre: 'Zona Norte', funciones: [
+      nombre: 'UCC', planta: '2ª planta', funciones: [
         { nombre: 'Aseo de mañana', turno: 'manana', residentes: [
           { nombre: 'María López Serrano', habitacion: '101', modalidad: 'L,X,V', prioridad: 'alta',  ...menuRandom() },
           { nombre: 'Antonio Ruiz Peña',   habitacion: '102', modalidad: 'M,J,S', prioridad: 'normal', ...menuRandom() },
@@ -2043,7 +2136,7 @@ function cargarEjemplo() {
       ]
     },
     {
-      nombre: 'Zona Sur', funciones: [
+      nombre: 'UAD', planta: '2ª planta', funciones: [
         { nombre: 'Aseo de mañana', turno: 'manana', residentes: [
           { nombre: 'Rosario Navarro', habitacion: '201', modalidad: 'M,J,S', prioridad: 'media',  ...menuRandom() },
           { nombre: 'Francisco Salas', habitacion: '202', modalidad: 'L,X,V', prioridad: 'normal', ...menuRandom() }
@@ -2055,7 +2148,7 @@ function cargarEjemplo() {
     }
   ];
   db.zonas = ej.map(z => ({
-    id: uid(), nombre: z.nombre,
+    id: uid(), nombre: z.nombre, planta: z.planta,
     funciones: z.funciones.map(f => ({
       id: uid(), nombre: f.nombre, turno: f.turno,
       residentes: f.residentes.map(r => ({ id: uid(), ...r }))
@@ -2069,34 +2162,28 @@ function cargarEjemplo() {
 /* =====================================================================
    SINCRONIZACIÓN SLIDER ↔ ESTADO
    ===================================================================== */
-function onSnapAseo(destino) {
-  const turno = destino === 0 ? 'manana' : 'tarde';
-  if (db.ui.turnoAseo !== turno) {
-    db.ui.turnoAseo = turno;
-    db.ui.funcion = 'todas';
-    guardarDB();
-    renderFiltros(); renderChipsOrden(); renderAseo();
-    medirTopbar();
+/* Turno único compartido por Aseo/Acostada y Menús. */
+function aplicarTurno(turno) {
+  if (db.ui.turno === turno) return;
+  db.ui.turno = turno;
+  db.ui.turnoAseo = turno;
+  if (TIPOS_MENU[db.ui.menuComida].turno !== turno) {
+    db.ui.menuComida = { desayuno: 'merienda', merienda: 'desayuno',
+                         comida: 'cena', cena: 'comida' }[db.ui.menuComida];
   }
+  db.ui.funcion = 'todas';
+  guardarDB();
+  actualizarEtiquetaAseo();
+  renderFiltros(); renderChipsOrden(); renderAseo();
+  renderTabsMenu(); renderMenus();
+  actualizarTitulo(progress);
+  medirTopbar();
 }
-function onSnapMenu(destino) {
-  const turno = destino === 0 ? 'manana' : 'tarde';
-  const tipoActual = TIPOS_MENU[db.ui.menuComida];
-  if (tipoActual.turno !== turno) {
-    const primera = Object.entries(TIPOS_MENU).find(([, t]) => t.turno === turno);
-    if (primera) {
-      db.ui.menuComida = primera[0];
-      guardarDB();
-      renderTabsMenu(); renderMenus();
-      actualizarTitulo(progress);
-      medirTopbar();
-    }
-  }
-}
+function onSnapAseo(destino) { aplicarTurno(destino === 0 ? 'manana' : 'tarde'); }
+function onSnapMenu(destino) { aplicarTurno(destino === 0 ? 'manana' : 'tarde'); }
 
 function targetProgresoDeVista(vista) {
-  if (vista === 'aseo')  return db.ui.turnoAseo === 'tarde' ? 1 : 0;
-  if (vista === 'menus') return TIPOS_MENU[db.ui.menuComida].turno === 'tarde' ? 1 : 0;
+  if (vista === 'aseo' || vista === 'menus') return db.ui.turno === 'tarde' ? 1 : 0;
   return 0;
 }
 
@@ -2141,19 +2228,25 @@ $('#tabsMenuComida').addEventListener('click', (e) => {
   animarHacia(targetProgresoDeVista('menus'));
 });
 
-$('#selZona').addEventListener('change', (e) => {
-  db.ui.zona = e.target.value;
-  db.ui.funcion = 'todas';
-  guardarDB(); renderFiltros(); renderAseo();
+function alCambiarFiltro(campo, valor) {
+  db.ui[campo] = valor;
+  if (campo === 'planta') { db.ui.zona = 'todas'; db.ui.funcion = 'todas'; }
+  if (campo === 'zona') db.ui.funcion = 'todas';
+  guardarDB(); renderFiltros(); renderAseo(); renderMenus();
   medirTopbar();
+}
+[['#selPlanta', 'planta'], ['#selPlantaMenu', 'planta'],
+ ['#selZona', 'zona'], ['#selZonaMenu', 'zona'],
+ ['#selFuncion', 'funcion'], ['#selFuncionMenu', 'funcion']
+].forEach(([sel, campo]) => {
+  $(sel).addEventListener('change', (e) => alCambiarFiltro(campo, e.target.value));
 });
-$('#selFuncion').addEventListener('change', (e) => {
-  db.ui.funcion = e.target.value;
+$('#buscarAseo').addEventListener('input', (e) => {
+  db.ui.busquedaAseo = e.target.value;
   guardarDB(); renderAseo();
 });
-
-$('#selZonaMenu').addEventListener('change', (e) => {
-  db.ui.zonaMenu = e.target.value;
+$('#buscarMenus').addEventListener('input', (e) => {
+  db.ui.busquedaMenus = e.target.value;
   guardarDB(); renderMenus();
 });
 
@@ -2217,7 +2310,7 @@ $('#vistaGestion').addEventListener('click', (e) => {
     case 'borrar-zona': {
       const z = buscarZona(id);
       if (!z) return;
-      if (!confirm(`¿Borrar la zona "${z.nombre}" y todo su contenido?`)) return;
+      if (!confirm(`¿Borrar la zona "${etiquetaZona(z)}" y todo su contenido?`)) return;
       db.zonas = db.zonas.filter(x => x.id !== id);
       guardarDB(); renderFiltros(); renderGestion(); renderAseo(); renderMenus();
       medirTopbar();
@@ -2432,6 +2525,7 @@ function init() {
   limpiarRegistrosDeOtrosDias();
   $('#fechaHoy').textContent = textoFecha();
 
+  actualizarEtiquetaAseo();
   crearSlider($('#selTurnoAseo'), onSnapAseo);
   crearSlider($('#selTurnoMenu'), onSnapMenu);
 
