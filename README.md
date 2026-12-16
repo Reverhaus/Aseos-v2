@@ -33,7 +33,11 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
   de mañana/tarde y alimentación separada: desayuno, comida, merienda y cena
   se eligen cada una por su lado, más marca de **diabético** (🩸) visible en
   Menús y en Gestión. Sin notas de dieta: es una chuleta rápida.
-- **Exportar / Importar** todos los datos en JSON.
+- **Panel Datos** (Gestión → Datos): exportar todo o un parche por
+  planta/zona/función, importar fusionando sin borrar, reemplazando solo las
+  secciones incluidas o reemplazando todo, con análisis previo y revisión de
+  posibles duplicados; y revisión manual de duplicados sobre los datos
+  guardados, con acciones confirmadas en el propio panel.
 - **Reinicio diario automático**: los registros son del día y se limpian al
   cambiar la fecha. Los residentes se conservan.
 

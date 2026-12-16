@@ -566,6 +566,74 @@ label.btn-secundario{
 .imp-msg.ok{ color:var(--verde); }
 .imp-msg.err{ color:var(--rojo); }
 
+/* ---------- Exportar / importar modular ---------- */
+.campo select{box-sizing:border-box;max-width:100%}
+.opciones-importacion{display:flex;flex-direction:column;gap:8px;margin:0 0 14px}
+.opcion-importacion{
+  display:flex;align-items:flex-start;gap:10px;padding:13px 14px;border-radius:14px;
+  border:1.5px solid var(--gris);background:var(--fondo);color:var(--texto);
+  font-weight:800;cursor:pointer;min-width:0;
+}
+.opcion-importacion input{width:21px;height:21px;flex:none;margin-top:1px;accent-color:var(--verde)}
+.opcion-importacion span{min-width:0;overflow-wrap:anywhere}
+.opcion-importacion small{display:block;margin-top:3px;color:var(--texto-suave);font-weight:700;line-height:1.35}
+.opcion-importacion:has(input:checked){border-color:var(--verde);background:var(--verde-claro)}
+.conflicto{
+  border:1.5px solid var(--gris);border-radius:16px;padding:14px;margin:0 0 14px;
+  background:var(--fondo);min-width:0;
+}
+.conflicto h4{margin:0 0 10px;font-size:1rem;color:var(--verde);overflow-wrap:anywhere}
+.conflicto .donde{margin:0 0 8px;font-size:.9rem;line-height:1.45;color:var(--texto);overflow-wrap:anywhere}
+.conflicto .donde b{color:var(--texto-suave)}
+.conflicto .opciones-importacion{margin:10px 0 0}
+.resumen-importacion{
+  border:1.5px solid var(--gris);border-radius:16px;padding:14px;margin:0 0 14px;
+  background:var(--verde-claro);color:var(--texto);line-height:1.55;font-weight:700;
+  overflow-wrap:anywhere;
+}
+.modal-botones button{min-width:0;overflow-wrap:anywhere}
+
+
+
+/* ---------- Panel de datos: importar / exportar / duplicados ---------- */
+.panel-datos{padding:18px 14px 24px;max-width:640px;margin:0 auto;box-sizing:border-box}
+.panel-datos *{box-sizing:border-box}
+.panel-datos .bloque{margin:12px 0}
+.panel-cabecera{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.panel-cabecera h2{margin:0;font-size:1.35rem;font-weight:800;color:var(--verde);flex:1;min-width:0}
+.panel-secciones{display:flex;gap:8px;margin:14px 0}
+.panel-secciones button{
+  flex:1;min-width:0;padding:13px 4px;border-radius:14px;border:1.5px solid var(--gris);
+  background:var(--card);font-weight:800;color:var(--texto-suave);font-size:.86rem;
+  overflow-wrap:anywhere;
+}
+.panel-secciones button.activo{background:var(--verde);border-color:var(--verde);color:var(--sobre-verde)}
+.panel-seccion{padding:16px}
+.panel-seccion h3{margin:0 0 8px;font-size:1.05rem;font-weight:800;color:var(--verde)}
+.panel-ayuda{margin:0 0 14px;font-size:.9rem;line-height:1.45;color:var(--texto-suave)}
+.panel-acciones{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+.panel-acciones .fila-botones{display:flex;gap:10px}
+.panel-acciones .fila-botones > *{flex:1;min-width:0}
+.grupo-duplicado{
+  border:1.5px solid var(--gris);border-radius:16px;padding:14px;margin:0 0 14px;
+  background:var(--fondo);min-width:0;
+}
+.grupo-duplicado h4{margin:0 0 10px;font-size:1rem;color:var(--verde);overflow-wrap:anywhere}
+.asignacion-duplicado{
+  display:flex;align-items:flex-start;gap:10px;padding:12px;border-radius:14px;
+  border:1.5px solid var(--gris);background:var(--card);color:var(--texto);
+  font-weight:700;cursor:pointer;min-width:0;margin-bottom:8px;line-height:1.4;
+}
+.asignacion-duplicado input{width:21px;height:21px;flex:none;margin-top:1px;accent-color:var(--verde)}
+.asignacion-duplicado span{min-width:0;overflow-wrap:anywhere}
+.asignacion-duplicado:has(input:checked){border-color:var(--verde);background:var(--verde-claro)}
+.grupo-duplicado .btn-secundario{width:100%;margin-top:8px}
+.grupo-duplicado .campo{margin:12px 0 0}
+.sin-duplicados{
+  border:1.5px solid var(--gris);border-radius:16px;padding:16px;background:var(--verde-claro);
+  color:var(--texto);font-weight:700;line-height:1.5;
+}
+
 /* ---------- Editor completo de residente ---------- */
 .editor-residente{padding:18px 14px 24px}
 .editor-residente .bloque{margin:12px 0}
@@ -674,6 +742,8 @@ label.btn-secundario{
 
 <main id="vistaEditorResidente" hidden></main>
 
+<main id="vistaPanelDatos" hidden></main>
+
 <nav class="tabbar">
   <button data-tab="aseo" id="tabAseo" class="activo"><span class="ic" aria-hidden="true">🧼</span><span id="tabAseoTexto">Aseo</span></button>
   <button data-tab="menus"><span class="ic" aria-hidden="true">🍽️</span>Menús</button>
@@ -745,6 +815,7 @@ function dbPorDefecto() {
   return {
     zonas: [],
     registro: {},
+    duplicadosAceptados: [],
     ui: {
       planta: 'todas', zona: 'todas', funcion: 'todas',
       orden: 'prioridad', hintVisto: false,
@@ -782,6 +853,8 @@ function cargarDB() {
       const db = {
         zonas: Array.isArray(d.zonas) ? d.zonas : [],
         registro: d.registro && typeof d.registro === 'object' ? d.registro : {},
+        duplicadosAceptados: Array.isArray(d.duplicadosAceptados)
+          ? d.duplicadosAceptados.filter(x => typeof x === 'string') : [],
         ui: { ...base.ui, ...(d.ui || {}) }
       };
       if (!TIPOS_MENU[db.ui.menuComida]) db.ui.menuComida = 'desayuno';
@@ -1899,10 +1972,7 @@ function renderGestion() {
 
   html += `<div class="gestion-acciones">
       <button class="btn-primario" data-accion="nueva-zona">+ Añadir zona</button>
-      <div class="fila-botones">
-        <button class="btn-secundario" data-accion="exportar">⬇️ Exportar</button>
-        <button class="btn-secundario" data-accion="importar">⬆️ Importar</button>
-      </div>
+      <button class="btn-secundario" data-accion="panel-datos">⇅ Datos</button>
       <button class="btn-peligro" data-accion="borrar-todo">🗑️ Borrar todos los datos</button>
     </div>`;
 
@@ -1912,6 +1982,1174 @@ function renderGestion() {
       <p>Ningún residente coincide con «${esc(q)}».</p></div>`;
   }
   cont.innerHTML = html;
+}
+
+
+/* =====================================================================
+   EXPORTAR / IMPORTAR MODULAR (parches + duplicados)
+   Bloque de lógica pura entre los marcadores IMPORT_EXPORT: no toca el
+   DOM ni localStorage, para poder probarlo con datos sintéticos.
+   ===================================================================== */
+/* IMPORT_EXPORT_INICIO */
+function clonarJSON(v) { return JSON.parse(JSON.stringify(v)); }
+
+function normalizarClaveImportacion(texto) {
+  return String(texto ?? '').toLowerCase().normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim().replace(/\s+/g, ' ');
+}
+function slugArchivo(texto) {
+  return normalizarClaveImportacion(texto).replace(/\s+/g, '-') || 'datos';
+}
+function generadorIdImportacion(generarId) {
+  if (typeof generarId === 'function') return generarId;
+  if (typeof uid === 'function') return uid;
+  return () => 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+}
+function claveZonaImportacion(z) {
+  return normalizarClaveImportacion(z.planta || '2ª planta') + '|' +
+         normalizarClaveImportacion(z.nombre);
+}
+function claveFuncionImportacion(z, f) {
+  return claveZonaImportacion(z) + '|' + normalizarClaveImportacion(f.nombre) +
+         '|' + (f.turno === 'tarde' ? 'tarde' : 'manana');
+}
+function etiquetaUbicacionImportacion(z, f, r) {
+  const turno = f && f.turno === 'tarde' ? 'Tardes' : 'Mañanas';
+  let txt = (z.planta || '2ª planta') + ' · ' + z.nombre;
+  if (f) txt += ' · ' + f.nombre + ' · ' + turno;
+  if (r) txt += ' · Hab. ' + (String(r.habitacion ?? '').trim() || 'sin habitación');
+  return txt;
+}
+
+function construirExportacion(dbOrigen, seleccion) {
+  const sel = seleccion || { tipo: 'todo' };
+  const zonas = Array.isArray(dbOrigen.zonas) ? dbOrigen.zonas : [];
+  if (sel.tipo === 'todo') {
+    return {
+      tipo: 'completa', version: 1, alcance: { tipo: 'todo' },
+      zonas: clonarJSON(zonas),
+      registro: clonarJSON(dbOrigen.registro || {}),
+      duplicadosAceptados: clonarJSON(dbOrigen.duplicadosAceptados || []),
+      ui: clonarJSON(dbOrigen.ui || {})
+    };
+  }
+  let filtradas = [];
+  let alcance = { tipo: sel.tipo };
+  if (sel.tipo === 'planta') {
+    filtradas = zonas.filter(z => (z.planta || '2ª planta') === sel.planta);
+    alcance.planta = sel.planta;
+  } else if (sel.tipo === 'zona' || sel.tipo === 'funcion') {
+    const zona = zonas.find(z => z.id === sel.zonaId);
+    if (!zona) throw new Error('La zona elegida ya no existe.');
+    alcance.planta = zona.planta || '2ª planta';
+    alcance.zona = zona.nombre;
+    if (sel.tipo === 'zona') {
+      filtradas = [zona];
+    } else {
+      const funcion = (zona.funciones || []).find(f => f.id === sel.funcionId);
+      if (!funcion) throw new Error('La función elegida ya no existe.');
+      alcance.funcion = funcion.nombre;
+      alcance.turno = funcion.turno === 'tarde' ? 'tarde' : 'manana';
+      filtradas = [{ ...clonarJSON(zona), funciones: [clonarJSON(funcion)] }];
+    }
+  } else {
+    throw new Error('Alcance de exportación no válido.');
+  }
+  if (sel.tipo !== 'funcion') filtradas = clonarJSON(filtradas);
+  return { tipo: 'parche', version: 1, alcance, zonas: filtradas };
+}
+
+function nombreArchivoExportacion(datos, fechaISO) {
+  const a = datos.alcance || { tipo: 'todo' };
+  let detalle = 'completa';
+  if (datos.tipo === 'parche') {
+    if (a.tipo === 'planta') detalle = 'parche-' + slugArchivo(a.planta);
+    else if (a.tipo === 'zona') detalle = 'parche-' + slugArchivo(a.planta) + '-' + slugArchivo(a.zona);
+    else if (a.tipo === 'funcion') {
+      detalle = 'parche-' + slugArchivo(a.planta) + '-' + slugArchivo(a.zona) +
+                '-' + slugArchivo(a.funcion) + '-' + slugArchivo(a.turno);
+    } else detalle = 'parche';
+  }
+  return 'aseo-menus-' + detalle + '-' + fechaISO + '.json';
+}
+
+function normalizarResidenteImportado(r) {
+  if (!r || typeof r !== 'object' || !String(r.nombre || '').trim()) {
+    throw new Error('Hay un residente sin nombre en el archivo.');
+  }
+  const en = (v, validos, defecto) => validos.includes(v) ? v : defecto;
+  return {
+    ...clonarJSON(r),
+    id: String(r.id ?? '').trim(),
+    nombre: String(r.nombre).trim(),
+    habitacion: String(r.habitacion ?? '').trim(),
+    modalidad: en(r.modalidad, ['L,X,V', 'M,J,S'], 'L,X,V'),
+    prioridad: en(r.prioridad, ['alta', 'media', 'normal'], 'normal'),
+    menuDesayuno: en(r.menuDesayuno, ['cafe', 'cacao', 'turmix'], 'cafe'),
+    menuComida: en(r.menuComida, ['turmix', 'facil', 'basal'], 'basal'),
+    menuMerienda: en(r.menuMerienda, ['cafe', 'cacao', 'turmix'], 'cafe'),
+    menuCena: en(r.menuCena, ['turmix', 'facil', 'basal'], 'basal'),
+    diabetico: r.diabetico === true
+  };
+}
+
+function normalizarDatosImportacion(datos) {
+  if (!datos || typeof datos !== 'object' || !Array.isArray(datos.zonas)) {
+    throw new Error('El texto no tiene un formato válido: falta el array "zonas".');
+  }
+  if (datos.tipo && !['parche', 'completa'].includes(datos.tipo)) {
+    throw new Error('Tipo de archivo no reconocido: ' + datos.tipo);
+  }
+  if (datos.version != null && Number(datos.version) > 1) {
+    throw new Error('Este archivo es de una versión más nueva de la app.');
+  }
+  const zonas = datos.zonas.map(z => {
+    if (!z || typeof z !== 'object' || !String(z.nombre || '').trim()) {
+      throw new Error('Hay una zona sin nombre en el archivo.');
+    }
+    if (z.funciones != null && !Array.isArray(z.funciones)) {
+      throw new Error('Una zona trae "funciones" que no es un array.');
+    }
+    return {
+      ...clonarJSON(z),
+      id: String(z.id ?? '').trim(),
+      nombre: String(z.nombre).trim(),
+      planta: String(z.planta || '2ª planta').trim() || '2ª planta',
+      funciones: (z.funciones || []).map(f => {
+        if (!f || typeof f !== 'object' || !String(f.nombre || '').trim()) {
+          throw new Error('Hay una función sin nombre en el archivo.');
+        }
+        if (f.residentes != null && !Array.isArray(f.residentes)) {
+          throw new Error('Una función trae "residentes" que no es un array.');
+        }
+        return {
+          ...clonarJSON(f),
+          id: String(f.id ?? '').trim(),
+          nombre: String(f.nombre).trim(),
+          turno: f.turno === 'tarde' ? 'tarde' : 'manana',
+          residentes: (f.residentes || []).map(normalizarResidenteImportado)
+        };
+      })
+    };
+  });
+  return {
+    tipo: datos.tipo || null,
+    version: datos.version ?? null,
+    alcance: datos.alcance && typeof datos.alcance === 'object' ? clonarJSON(datos.alcance) : null,
+    zonas,
+    registro: datos.registro && typeof datos.registro === 'object' && !Array.isArray(datos.registro)
+      ? clonarJSON(datos.registro) : null,
+    ui: datos.ui && typeof datos.ui === 'object' && !Array.isArray(datos.ui)
+      ? clonarJSON(datos.ui) : null,
+    duplicadosAceptados: Array.isArray(datos.duplicadosAceptados)
+      ? datos.duplicadosAceptados.filter(x => typeof x === 'string') : null
+  };
+}
+
+function modoImportacionPorDefecto(datos) {
+  return datos && datos.tipo === 'parche' ? 'fusionar' : 'todo';
+}
+
+function listarOcurrenciasImportacion(zonas) {
+  const out = [];
+  (zonas || []).forEach((z, zi) => {
+    (z.funciones || []).forEach((f, fi) => {
+      (f.residentes || []).forEach((r, ri) => {
+        out.push({
+          claveEntrada: zi + ':' + fi + ':' + ri,
+          zona: z, funcion: f, residente: r,
+          zonaClave: claveZonaImportacion(z),
+          funcionClave: claveFuncionImportacion(z, f),
+          nombreClave: normalizarClaveImportacion(r.nombre),
+          habitacionClave: normalizarClaveImportacion(r.habitacion),
+          turno: f.turno === 'tarde' ? 'tarde' : 'manana',
+          etiqueta: etiquetaUbicacionImportacion(z, f, r)
+        });
+      });
+    });
+  });
+  return out;
+}
+
+function prepararImportacion(dbActual, datosCrudos, modo) {
+  const datos = normalizarDatosImportacion(datosCrudos);
+  const modoFinal = ['fusionar', 'reemplazar-secciones', 'todo'].includes(modo)
+    ? modo : modoImportacionPorDefecto(datos);
+  const plan = {
+    datos, modo: modoFinal, esParche: datos.tipo === 'parche',
+    conflictos: [], exactos: {}, duplicadosInternos: {}
+  };
+  if (modoFinal === 'todo') return plan;
+
+  const existentes = listarOcurrenciasImportacion(dbActual.zonas || []);
+  const entrantes = listarOcurrenciasImportacion(datos.zonas);
+  const entrantesPrevias = [];
+
+  entrantes.forEach(oc => {
+    /* Exacto dentro del propio parche: misma función destino, nombre y
+       habitación. Se deduplica sin preguntar. */
+    const duplicadoInterno = entrantesPrevias.some(p =>
+      p.funcionClave === oc.funcionClave && p.nombreClave === oc.nombreClave &&
+      p.habitacionClave === oc.habitacionClave);
+    if (duplicadoInterno) {
+      plan.duplicadosInternos[oc.claveEntrada] = true;
+      return;
+    }
+
+    /* Exacto ya existente en la función destino: actualizar en sitio. */
+    const exacto = existentes.find(e =>
+      e.funcionClave === oc.funcionClave && e.nombreClave === oc.nombreClave &&
+      e.habitacionClave === oc.habitacionClave);
+    if (exacto) plan.exactos[oc.claveEntrada] = exacto;
+
+    /* Sospechosos ya existentes: mismo nombre y turno en otra zona/planta,
+       o en la misma zona con otra habitación. Otra función de la misma zona
+       con la misma habitación es multi-función legítima y no se marca. */
+    const sospechosos = existentes.filter(e =>
+      e.nombreClave === oc.nombreClave && e.turno === oc.turno &&
+      !(e.funcionClave === oc.funcionClave && e.habitacionClave === oc.habitacionClave) &&
+      (e.zonaClave !== oc.zonaClave || e.habitacionClave !== oc.habitacionClave));
+    if (sospechosos.length) {
+      plan.conflictos.push({
+        id: 'conflicto-' + plan.conflictos.length,
+        tipo: 'existente',
+        nombre: oc.residente.nombre,
+        claveEntrada: oc.claveEntrada,
+        entrante: oc.etiqueta,
+        actuales: sospechosos.map(e => e.etiqueta),
+        existentes: sospechosos
+      });
+    }
+
+    /* Sospechosos dentro del propio parche: mismo nombre y turno en otra
+       zona del parche, o en la misma zona con otra habitación. */
+    const sospechosoInterno = entrantesPrevias.find(p =>
+      p.nombreClave === oc.nombreClave && p.turno === oc.turno &&
+      (p.zonaClave !== oc.zonaClave || p.habitacionClave !== oc.habitacionClave));
+    if (sospechosoInterno) {
+      plan.conflictos.push({
+        id: 'conflicto-' + plan.conflictos.length,
+        tipo: 'parche',
+        nombre: oc.residente.nombre,
+        claveEntrada: oc.claveEntrada,
+        claveEntradaAnterior: sospechosoInterno.claveEntrada,
+        entrante: oc.etiqueta,
+        actuales: [sospechosoInterno.etiqueta],
+        existentes: []
+      });
+    }
+    entrantesPrevias.push(oc);
+  });
+  return plan;
+}
+
+function idsUsadosImportacion(zonas) {
+  const ids = new Set();
+  (zonas || []).forEach(z => {
+    if (z.id) ids.add(z.id);
+    (z.funciones || []).forEach(f => {
+      if (f.id) ids.add(f.id);
+      (f.residentes || []).forEach(r => { if (r.id) ids.add(r.id); });
+    });
+  });
+  return ids;
+}
+function idLibreImportacion(preferido, usados, generarId) {
+  let id = String(preferido || '').trim();
+  if (!id || usados.has(id)) {
+    do { id = String(generarId()); } while (!id || usados.has(id));
+  }
+  usados.add(id);
+  return id;
+}
+function datosResidenteImportado(r) {
+  const { id, ...resto } = r;
+  return clonarJSON(resto);
+}
+function sincronizarCopiasImportacion(zonas, nombreClave, habitacionesClave, datosNuevos, excluir) {
+  (zonas || []).forEach(z => {
+    (z.funciones || []).forEach(f => {
+      (f.residentes || []).forEach(r => {
+        if (excluir && r === excluir) return;
+        if (normalizarClaveImportacion(r.nombre) !== nombreClave) return;
+        if (!habitacionesClave.has(normalizarClaveImportacion(r.habitacion))) return;
+        Object.assign(r, clonarJSON(datosNuevos));
+      });
+    });
+  });
+}
+
+function aplicarImportacion(dbActual, plan, decisiones, opciones) {
+  const opts = opciones || {};
+  const generarId = generadorIdImportacion(opts.generarId);
+  const datos = plan.datos;
+  const resumen = {
+    zonasAnadidas: 0, funcionesAnadidas: 0, funcionesReemplazadas: 0,
+    residentesAnadidos: 0, residentesActualizados: 0,
+    residentesMovidos: 0, residentesOmitidos: 0
+  };
+
+  if (plan.modo === 'todo') {
+    const zonas = clonarJSON(datos.zonas);
+    const usados = new Set();
+    zonas.forEach(z => {
+      z.id = idLibreImportacion(z.id, usados, generarId);
+      resumen.zonasAnadidas++;
+      (z.funciones || []).forEach(f => {
+        f.id = idLibreImportacion(f.id, usados, generarId);
+        resumen.funcionesAnadidas++;
+        (f.residentes || []).forEach(r => {
+          r.id = idLibreImportacion(r.id, usados, generarId);
+          resumen.residentesAnadidos++;
+        });
+      });
+    });
+    return {
+      db: {
+        zonas,
+        registro: datos.registro ? clonarJSON(datos.registro) : {},
+        duplicadosAceptados: datos.duplicadosAceptados
+          ? clonarJSON(datos.duplicadosAceptados) : [],
+        ui: { ...(opts.uiPorDefecto || {}), ...(datos.ui || {}) }
+      },
+      resumen
+    };
+  }
+
+  const nuevaDb = {
+    zonas: clonarJSON(dbActual.zonas || []),
+    registro: clonarJSON(dbActual.registro || {}),
+    duplicadosAceptados: clonarJSON(dbActual.duplicadosAceptados || []),
+    ui: clonarJSON(dbActual.ui || {})
+  };
+  const dec = decisiones || {};
+  const omitirEntrada = new Set();
+  const moverPorEntrada = new Map();   /* claveEntrada -> [ocurrencias existentes] */
+  const mantenerPorEntrada = new Map();
+
+  plan.conflictos.forEach(c => {
+    const decision = dec[c.id] || 'mover';
+    if (decision === 'omitir') {
+      omitirEntrada.add(c.claveEntrada);
+    } else if (c.tipo === 'parche') {
+      if (decision === 'mover') omitirEntrada.add(c.claveEntradaAnterior);
+      /* mantener: entran ambas copias del parche */
+    } else if (decision === 'mover') {
+      if (!moverPorEntrada.has(c.claveEntrada)) moverPorEntrada.set(c.claveEntrada, []);
+      moverPorEntrada.get(c.claveEntrada).push(...c.existentes);
+    } else if (decision === 'mantener') {
+      if (!mantenerPorEntrada.has(c.claveEntrada)) mantenerPorEntrada.set(c.claveEntrada, []);
+      mantenerPorEntrada.get(c.claveEntrada).push(...c.existentes);
+    }
+  });
+
+  /* Quitar las asignaciones antiguas solo donde se eligió «Mover aquí».
+     Se localizan por zona/función/residente en la copia de trabajo. */
+  const idsMovidosPorEntrada = new Map();
+  moverPorEntrada.forEach((ocurrencias, claveEntrada) => {
+    if (omitirEntrada.has(claveEntrada)) return;
+    ocurrencias.forEach(oc => {
+      const zona = nuevaDb.zonas.find(z => claveZonaImportacion(z) === oc.zonaClave);
+      if (!zona) return;
+      const funcion = (zona.funciones || []).find(f =>
+        claveFuncionImportacion(zona, f) === oc.funcionClave);
+      if (!funcion) return;
+      const antes = (funcion.residentes || []).length;
+      funcion.residentes = (funcion.residentes || []).filter(r =>
+        !(r.id === oc.residente.id &&
+          normalizarClaveImportacion(r.nombre) === oc.nombreClave &&
+          normalizarClaveImportacion(r.habitacion) === oc.habitacionClave));
+      if (funcion.residentes.length < antes && oc.residente.id &&
+          !idsMovidosPorEntrada.has(claveEntrada)) {
+        idsMovidosPorEntrada.set(claveEntrada, oc.residente.id);
+      }
+    });
+  });
+
+  const usados = idsUsadosImportacion(nuevaDb.zonas);
+  const funcionesYaReemplazadas = new Set();
+
+  datos.zonas.forEach((zonaEntrante, zi) => {
+    let zona = nuevaDb.zonas.find(z =>
+      claveZonaImportacion(z) === claveZonaImportacion(zonaEntrante));
+    if (!zona) {
+      zona = {
+        ...clonarJSON(zonaEntrante), funciones: [],
+        id: idLibreImportacion(zonaEntrante.id, usados, generarId)
+      };
+      nuevaDb.zonas.push(zona);
+      resumen.zonasAnadidas++;
+    } else {
+      zona.nombre = zonaEntrante.nombre;
+      zona.planta = zonaEntrante.planta;
+      if (zona.id) usados.add(zona.id);
+    }
+    zona.funciones = zona.funciones || [];
+
+    (zonaEntrante.funciones || []).forEach((funcionEntrante, fi) => {
+      let funcion = zona.funciones.find(f =>
+        claveFuncionImportacion(zona, f) ===
+        claveFuncionImportacion(zonaEntrante, funcionEntrante));
+      if (!funcion) {
+        funcion = {
+          ...clonarJSON(funcionEntrante), residentes: [],
+          id: idLibreImportacion(funcionEntrante.id, usados, generarId)
+        };
+        zona.funciones.push(funcion);
+        resumen.funcionesAnadidas++;
+      } else {
+        funcion.nombre = funcionEntrante.nombre;
+        funcion.turno = funcionEntrante.turno;
+        if (funcion.id) usados.add(funcion.id);
+        if (plan.modo === 'reemplazar-secciones') {
+          const clave = claveFuncionImportacion(zona, funcion);
+          if (!funcionesYaReemplazadas.has(clave)) {
+            funcionesYaReemplazadas.add(clave);
+            funcion.residentes = [];
+            resumen.funcionesReemplazadas++;
+          }
+        }
+      }
+      funcion.residentes = funcion.residentes || [];
+
+      (funcionEntrante.residentes || []).forEach((residenteEntrante, ri) => {
+        const claveEntrada = zi + ':' + fi + ':' + ri;
+        if (plan.duplicadosInternos[claveEntrada] || omitirEntrada.has(claveEntrada)) {
+          resumen.residentesOmitidos++;
+          return;
+        }
+        const nombreClave = normalizarClaveImportacion(residenteEntrante.nombre);
+        const habitacionClave = normalizarClaveImportacion(residenteEntrante.habitacion);
+        const datosNuevos = datosResidenteImportado(residenteEntrante);
+        const esMovido = moverPorEntrada.has(claveEntrada);
+        const exactoPrevio = plan.exactos[claveEntrada];
+
+        /* Habitaciones antiguas conocidas, para sincronizar las copias del
+           otro turno y no partir la identidad al cambiar de habitación. */
+        const habitacionesConocidas = new Set([habitacionClave]);
+        (moverPorEntrada.get(claveEntrada) || []).forEach(oc =>
+          habitacionesConocidas.add(oc.habitacionClave));
+        (mantenerPorEntrada.get(claveEntrada) || []).forEach(oc =>
+          habitacionesConocidas.add(oc.habitacionClave));
+        if (exactoPrevio) habitacionesConocidas.add(exactoPrevio.habitacionClave);
+
+        const copiaExacta = funcion.residentes.find(r =>
+          normalizarClaveImportacion(r.nombre) === nombreClave &&
+          normalizarClaveImportacion(r.habitacion) === habitacionClave);
+
+        let copiaFinal;
+        if (copiaExacta) {
+          Object.assign(copiaExacta, clonarJSON(datosNuevos));
+          copiaFinal = copiaExacta;
+          if (esMovido) resumen.residentesMovidos++;
+          else resumen.residentesActualizados++;
+        } else {
+          const idPreferido = idsMovidosPorEntrada.get(claveEntrada) ||
+            (exactoPrevio ? exactoPrevio.residente.id : residenteEntrante.id);
+          copiaFinal = {
+            ...clonarJSON(datosNuevos),
+            id: idLibreImportacion(idPreferido, usados, generarId)
+          };
+          funcion.residentes.push(copiaFinal);
+          if (esMovido) resumen.residentesMovidos++;
+          else if (exactoPrevio) resumen.residentesActualizados++;
+          else resumen.residentesAnadidos++;
+        }
+        if (copiaFinal.id) usados.add(copiaFinal.id);
+        sincronizarCopiasImportacion(
+          nuevaDb.zonas, nombreClave, habitacionesConocidas, datosNuevos, copiaFinal);
+      });
+    });
+  });
+
+  return { db: nuevaDb, resumen };
+}
+
+/* ---------- Revisión manual de duplicados sobre los datos guardados ---------- */
+function firmaGrupoDuplicados(nombreClave, turno, asignaciones) {
+  const ubicaciones = asignaciones
+    .map(a => a.funcionClave + '|' + a.habitacionClave).sort();
+  return nombreClave + '|' + turno + '|' + ubicaciones.join(';');
+}
+
+function escanearDuplicadosActuales(dbActual, incluirAceptados) {
+  const aceptados = new Set(dbActual.duplicadosAceptados || []);
+  const porPersonaTurno = new Map();
+  listarOcurrenciasImportacion(dbActual.zonas || []).forEach(oc => {
+    const clave = oc.nombreClave + '|' + oc.turno;
+    if (!porPersonaTurno.has(clave)) porPersonaTurno.set(clave, []);
+    porPersonaTurno.get(clave).push(oc);
+  });
+  const grupos = [];
+  porPersonaTurno.forEach(asignaciones => {
+    if (asignaciones.length < 2) return;
+    const zonas = new Set(asignaciones.map(a => a.zonaClave));
+    const habitaciones = new Set(asignaciones.map(a => a.habitacionClave));
+    const clavesExactas = asignaciones.map(a => a.funcionClave + '|' + a.habitacionClave);
+    const hayExactos = new Set(clavesExactas).size < clavesExactas.length;
+    /* Multi-función en la misma zona con la misma habitación: legítimo. */
+    if (!hayExactos && zonas.size === 1 && habitaciones.size === 1) return;
+    const primera = asignaciones[0];
+    const firma = firmaGrupoDuplicados(primera.nombreClave, primera.turno, asignaciones);
+    if (!incluirAceptados && aceptados.has(firma)) return;
+    grupos.push({
+      firma,
+      nombre: primera.residente.nombre,
+      nombreClave: primera.nombreClave,
+      turno: primera.turno,
+      hayExactos,
+      habitaciones: Array.from(new Map(asignaciones.map(a =>
+        [a.habitacionClave, String(a.residente.habitacion ?? '').trim()])).values()),
+      asignaciones: asignaciones.map(a => ({
+        etiqueta: a.etiqueta,
+        zonaClave: a.zonaClave, funcionClave: a.funcionClave,
+        habitacionClave: a.habitacionClave,
+        habitacion: String(a.residente.habitacion ?? '').trim(),
+        zonaId: a.zona.id, funcionId: a.funcion.id, residenteId: a.residente.id
+      }))
+    });
+  });
+  return grupos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') ||
+    a.turno.localeCompare(b.turno));
+}
+
+function aplicarResolucionDuplicados(dbActual, firma, accion) {
+  const nuevaDb = {
+    zonas: clonarJSON(dbActual.zonas || []),
+    registro: clonarJSON(dbActual.registro || {}),
+    duplicadosAceptados: clonarJSON(dbActual.duplicadosAceptados || []),
+    ui: clonarJSON(dbActual.ui || {})
+  };
+  const grupo = escanearDuplicadosActuales(nuevaDb, true).find(g => g.firma === firma);
+  if (!grupo) throw new Error('Ese grupo ya no existe; vuelve a escanear.');
+  const ocurrencias = listarOcurrenciasImportacion(nuevaDb.zonas)
+    .filter(oc => oc.nombreClave === grupo.nombreClave && oc.turno === grupo.turno);
+  const resumen = { eliminadas: 0, sincronizadas: 0, aceptado: false };
+  const habitacionesConocidas = new Set(ocurrencias.map(o => o.habitacionClave));
+
+  const quitar = (aQuitar) => {
+    const set = new Set(aQuitar.map(o => o.residente));
+    nuevaDb.zonas.forEach(z => (z.funciones || []).forEach(f => {
+      const antes = (f.residentes || []).length;
+      f.residentes = (f.residentes || []).filter(r => !set.has(r));
+      resumen.eliminadas += antes - f.residentes.length;
+    }));
+  };
+
+  if (accion.tipo === 'aceptar') {
+    if (!nuevaDb.duplicadosAceptados.includes(firma)) {
+      nuevaDb.duplicadosAceptados.push(firma);
+    }
+    resumen.aceptado = true;
+  } else if (accion.tipo === 'quedarse-con-una') {
+    const elegida = ocurrencias[accion.indiceAsignacion];
+    if (!elegida) throw new Error('Elige qué asignación se queda.');
+    const datos = datosResidenteImportado(elegida.residente);
+    quitar(ocurrencias.filter(o => o !== elegida));
+    sincronizarCopiasImportacion(nuevaDb.zonas, grupo.nombreClave,
+      habitacionesConocidas, datos, elegida.residente);
+  } else if (accion.tipo === 'quitar-exactos') {
+    const vistas = new Set();
+    const sobrantes = [];
+    ocurrencias.forEach(oc => {
+      const clave = oc.funcionClave + '|' + oc.habitacionClave;
+      if (vistas.has(clave)) sobrantes.push(oc);
+      else vistas.add(clave);
+    });
+    quitar(sobrantes);
+  } else if (accion.tipo === 'sincronizar-habitacion') {
+    const habitacion = String(accion.habitacion ?? '').trim();
+    const fuente = ocurrencias.find(o =>
+      o.habitacionClave === normalizarClaveImportacion(habitacion)) || ocurrencias[0];
+    const datos = { ...datosResidenteImportado(fuente.residente), habitacion };
+    listarOcurrenciasImportacion(nuevaDb.zonas).forEach(oc => {
+      if (oc.nombreClave !== grupo.nombreClave) return;
+      if (!habitacionesConocidas.has(oc.habitacionClave)) return;
+      Object.assign(oc.residente, clonarJSON(datos));
+      resumen.sincronizadas++;
+    });
+  } else {
+    throw new Error('Acción de duplicados no válida.');
+  }
+  return { db: nuevaDb, resumen };
+}
+/* IMPORT_EXPORT_FIN */
+
+/* ---------- Panel de datos: importar / exportar / duplicados ---------- */
+const panelDatos = {
+  seccion: 'exportar',
+  expAlcance: 'todo', expPlanta: '', expZonaId: '', expFuncionId: '',
+  expMensaje: '', expMensajeTipo: '',
+  impTexto: '', impModo: 'todo', impTipoDetectado: null,
+  impPlan: null, impMensaje: '', impMensajeTipo: '', impResultado: '',
+  dupMensaje: '', dupMensajeTipo: ''
+};
+
+function contarZonasImportacion(zonas) {
+  let funciones = 0, residentes = 0;
+  (zonas || []).forEach(z => {
+    funciones += (z.funciones || []).length;
+    (z.funciones || []).forEach(f => { residentes += (f.residentes || []).length; });
+  });
+  return { zonas: (zonas || []).length, funciones, residentes };
+}
+function textoConteos(c) {
+  return c.zonas + (c.zonas === 1 ? ' zona' : ' zonas') + ', ' +
+    c.funciones + (c.funciones === 1 ? ' función' : ' funciones') + ', ' +
+    c.residentes + (c.residentes === 1 ? ' residente' : ' residentes');
+}
+function textoResumenImportacion(resumen, modo) {
+  let txt = 'Importación aplicada (' +
+    ({ fusionar: 'añadir/actualizar sin borrar',
+       'reemplazar-secciones': 'reemplazar solo las secciones incluidas',
+       todo: 'reemplazar todo' }[modo] || modo) + '). ' +
+    'Zonas añadidas: ' + resumen.zonasAnadidas +
+    ' · Funciones añadidas: ' + resumen.funcionesAnadidas;
+  if (resumen.funcionesReemplazadas) {
+    txt += ' · Funciones reemplazadas: ' + resumen.funcionesReemplazadas;
+  }
+  txt += ' · Residentes añadidos: ' + resumen.residentesAnadidos +
+    ' · Actualizados: ' + resumen.residentesActualizados +
+    ' · Movidos: ' + resumen.residentesMovidos +
+    ' · Omitidos: ' + resumen.residentesOmitidos + '.';
+  return txt;
+}
+
+function abrirPanelDatos(seccion) {
+  if (seccion) panelDatos.seccion = seccion;
+  db.ui.vista = 'gestion';
+  guardarDB();
+  $$('.tabbar button').forEach(b => b.classList.toggle('activo', b.dataset.tab === 'gestion'));
+  $('#vistaAseo').hidden = true;
+  $('#vistaMenus').hidden = true;
+  $('#vistaGestion').hidden = true;
+  $('#vistaEditorResidente').hidden = true;
+  $('#vistaPanelDatos').hidden = false;
+  $('#barraProgreso').hidden = true;
+  $('#resumenMenus').hidden = true;
+  $('#panelAseo').hidden = true;
+  $('#panelMenu').hidden = true;
+  renderPanelDatos();
+  window.scrollTo(0, 0);
+  medirTopbar();
+  animarHacia(0);
+}
+function cerrarPanelDatos() {
+  $('#vistaPanelDatos').hidden = true;
+  cambiarVista('gestion');
+}
+
+function normalizarSeleccionExportacion() {
+  const plantas = plantasDisponibles();
+  if (!plantas.includes(panelDatos.expPlanta)) panelDatos.expPlanta = plantas[0] || '';
+  const zonas = db.zonas.filter(z => plantaDe(z) === panelDatos.expPlanta);
+  if (!zonas.some(z => z.id === panelDatos.expZonaId)) {
+    panelDatos.expZonaId = zonas[0] ? zonas[0].id : '';
+  }
+  const zona = zonas.find(z => z.id === panelDatos.expZonaId);
+  const funciones = zona ? (zona.funciones || []) : [];
+  if (!funciones.some(f => f.id === panelDatos.expFuncionId)) {
+    panelDatos.expFuncionId = funciones[0] ? funciones[0].id : '';
+  }
+  if (panelDatos.expAlcance !== 'todo' && !db.zonas.length) panelDatos.expAlcance = 'todo';
+  if (panelDatos.expAlcance === 'funcion' && !funciones.length) panelDatos.expAlcance = 'zona';
+}
+
+function htmlSeccionExportarPanel() {
+  normalizarSeleccionExportacion();
+  const plantas = plantasDisponibles();
+  const zonas = db.zonas.filter(z => plantaDe(z) === panelDatos.expPlanta);
+  const zona = zonas.find(z => z.id === panelDatos.expZonaId);
+  const funciones = zona ? (zona.funciones || []) : [];
+  let datos = null, error = '';
+  try {
+    datos = construirExportacion(db, {
+      tipo: panelDatos.expAlcance, planta: panelDatos.expPlanta,
+      zonaId: panelDatos.expZonaId, funcionId: panelDatos.expFuncionId
+    });
+  } catch (e) { error = e.message; }
+  const txt = datos ? JSON.stringify(datos, null, 2) : '';
+  const conteos = datos ? contarZonasImportacion(datos.zonas) : null;
+  const parcial = panelDatos.expAlcance !== 'todo';
+  const opcion = (valor, etiqueta, deshabilitada) =>
+    `<option value="${valor}" ${panelDatos.expAlcance === valor ? 'selected' : ''}
+      ${deshabilitada ? 'disabled' : ''}>${etiqueta}</option>`;
+  return `
+  <section class="bloque panel-seccion">
+    <h3>⬇️ Exportar</h3>
+    <p class="panel-ayuda">La copia completa incluye registro del día y ajustes.
+      Una exportación parcial es un <b>parche</b>: solo lleva las zonas elegidas,
+      sin registro ni ajustes, y al importarla no borra el resto.</p>
+    <label class="campo"><span>Alcance</span>
+      <select id="expAlcance">
+        ${opcion('todo', 'Todo (copia completa)')}
+        ${opcion('planta', 'Una planta (parche)', !db.zonas.length)}
+        ${opcion('zona', 'Una zona (parche)', !db.zonas.length)}
+        ${opcion('funcion', 'Una función (parche)', !db.zonas.length)}
+      </select>
+    </label>
+    <label class="campo" ${parcial ? '' : 'hidden'}><span>Planta</span>
+      <select id="expPlanta">
+        ${plantas.map(pl => `<option value="${esc(pl)}"
+          ${pl === panelDatos.expPlanta ? 'selected' : ''}>${esc(pl)}</option>`).join('')}
+      </select>
+    </label>
+    <label class="campo" ${['zona', 'funcion'].includes(panelDatos.expAlcance) ? '' : 'hidden'}>
+      <span>Zona</span>
+      <select id="expZona">
+        ${zonas.map(z => `<option value="${esc(z.id)}"
+          ${z.id === panelDatos.expZonaId ? 'selected' : ''}>${esc(z.nombre)}</option>`).join('')}
+      </select>
+    </label>
+    <label class="campo" ${panelDatos.expAlcance === 'funcion' ? '' : 'hidden'}>
+      <span>Función</span>
+      <select id="expFuncion">
+        ${funciones.map(f => `<option value="${esc(f.id)}"
+          ${f.id === panelDatos.expFuncionId ? 'selected' : ''}>
+          ${esc(f.nombre)} · ${f.turno === 'tarde' ? 'Tardes' : 'Mañanas'}</option>`).join('')}
+      </select>
+    </label>
+    ${datos ? `<div class="resumen-importacion">Incluye ${esc(textoConteos(conteos))}.
+      ${parcial ? 'Parche sin registro del día ni ajustes.'
+                : 'Copia completa con registro del día y ajustes.'}</div>`
+      : `<p class="imp-msg err">${esc(error)}</p>`}
+    <textarea class="area" id="expTxt" rows="9" readonly>${esc(txt)}</textarea>
+    <p class="imp-msg ${esc(panelDatos.expMensajeTipo)}" id="expMsg">${esc(panelDatos.expMensaje)}</p>
+    <div class="panel-acciones">
+      <div class="fila-botones">
+        <button class="btn-secundario" id="expCopiar">Copiar</button>
+        <button class="btn-primario" id="expGuardar">💾 Guardar .json</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+function htmlConflictosImportacionPanel(plan) {
+  if (!plan.conflictos.length) {
+    return '<div class="sin-duplicados">✅ Sin duplicados sospechosos.</div>';
+  }
+  const opcion = (c, valor, etiqueta, ayuda) => `
+    <label class="opcion-importacion">
+      <input type="radio" name="${esc(c.id)}" value="${valor}"
+        ${valor === 'mover' ? 'checked' : ''}>
+      <span>${etiqueta}<small>${ayuda}</small></span>
+    </label>`;
+  return '<h3>⚠️ Posibles duplicados (' + plan.conflictos.length + ')</h3>' +
+    '<p class="panel-ayuda">Nada se aplica hasta que pulses «Aplicar importación». ' +
+    'Revisa cada caso:</p>' +
+    plan.conflictos.map(c => `
+    <div class="conflicto">
+      <h4>${esc(c.nombre)}</h4>
+      <p class="donde"><b>${c.tipo === 'parche' ? 'Ya viene en el parche:' : 'Ahora está:'}</b><br>
+        ${c.actuales.map(a => esc(a)).join('<br>')}</p>
+      <p class="donde"><b>Entraría en:</b><br>${esc(c.entrante)}</p>
+      <div class="opciones-importacion">
+        ${opcion(c, 'mover', 'Mover aquí',
+          c.tipo === 'parche'
+            ? 'Se queda esta copia y se omite la anterior del parche.'
+            : 'Quita la asignación antigua de ese turno y entra la nueva, actualizando sus copias del otro turno.')}
+        ${opcion(c, 'mantener', 'Mantener ambas',
+          'La misma persona queda en las dos asignaciones, con habitación y datos sincronizados.')}
+        ${opcion(c, 'omitir', 'Omitir el importado',
+          'No entra esta copia; lo que ya hay no se toca por este caso.')}
+      </div>
+    </div>`).join('');
+}
+
+function htmlSeccionImportarPanel() {
+  const plan = panelDatos.impPlan;
+  const modoOpcion = (valor, etiqueta, ayuda) => `
+    <label class="opcion-importacion">
+      <input type="radio" name="impModo" value="${valor}"
+        ${panelDatos.impModo === valor ? 'checked' : ''}>
+      <span>${etiqueta}<small>${ayuda}</small></span>
+    </label>`;
+  let analisis = '';
+  if (plan) {
+    const conteos = contarZonasImportacion(plan.datos.zonas);
+    analisis = `
+    <div class="resumen-importacion">
+      ${plan.esParche ? 'Parche detectado' : 'Copia completa o antigua detectada'}:
+      trae ${esc(textoConteos(conteos))}.<br>
+      Modo: ${esc({ fusionar: 'añadir/actualizar sin borrar',
+        'reemplazar-secciones': 'reemplazar solo las secciones incluidas',
+        todo: 'reemplazar todo' }[plan.modo])}.
+      ${plan.modo === 'todo'
+        ? 'Se reemplazarán todos los datos actuales.'
+        : 'Lo que no venga en el archivo no se toca.'}
+    </div>
+    ${plan.modo === 'todo' ? '' : htmlConflictosImportacionPanel(plan)}
+    <div class="panel-acciones">
+      <div class="fila-botones">
+        <button class="btn-secundario" id="impCancelarAnalisis">Cancelar</button>
+        <button class="btn-primario" id="impAplicar">Aplicar importación</button>
+      </div>
+    </div>`;
+  }
+  return `
+  <section class="bloque panel-seccion">
+    <h3>⬆️ Importar</h3>
+    <p class="panel-ayuda">Elige un archivo .json, pégalo desde el portapapeles o
+      pega el texto. Primero se analiza aquí mismo: verás el resumen y los
+      posibles duplicados antes de aplicar nada.</p>
+    <textarea class="area" id="impTxt" rows="9"
+      placeholder='{"tipo":"parche","zonas":[...]}'>${esc(panelDatos.impTexto)}</textarea>
+    <p class="imp-msg ${esc(panelDatos.impMensajeTipo)}" id="impMsg">${esc(panelDatos.impMensaje)}</p>
+    <div class="panel-acciones">
+      <div class="fila-botones">
+        <label class="btn-secundario">📁 Elegir archivo .json
+          <input type="file" id="impFile" accept=".json,application/json" hidden>
+        </label>
+        <button class="btn-secundario" id="impPegar">📋 Pegar</button>
+      </div>
+    </div>
+    <div class="campo-seccion">Modo de importación</div>
+    <div class="opciones-importacion">
+      ${modoOpcion('fusionar', 'Añadir / actualizar sin borrar',
+        'Añade plantas, zonas y funciones nuevas y actualiza lo que ya existe. Nunca borra a quien no venga en el archivo.')}
+      ${modoOpcion('reemplazar-secciones', 'Reemplazar solo las secciones incluidas',
+        'Cada función incluida sustituye a la equivalente; lo no incluido no se toca.')}
+      ${modoOpcion('todo', 'Reemplazar todo',
+        'Comportamiento clásico: los datos actuales se sustituyen por los del archivo.')}
+    </div>
+    <div class="panel-acciones">
+      <button class="btn-primario" id="impAnalizar">Analizar</button>
+    </div>
+    ${panelDatos.impResultado
+      ? `<div class="resumen-importacion" style="margin-top:14px">${esc(panelDatos.impResultado)}</div>` : ''}
+    <div style="margin-top:14px">${analisis}</div>
+  </section>`;
+}
+
+function htmlSeccionDuplicadosPanel() {
+  const grupos = escanearDuplicadosActuales(db);
+  let cuerpo = '';
+  if (!grupos.length) {
+    cuerpo = '<div class="sin-duplicados">✅ Sin duplicados sospechosos en los datos actuales. ' +
+      'Estar en varias funciones de la misma zona con la misma habitación, o en mañana y tarde, es correcto y no se marca.</div>';
+  } else {
+    cuerpo = grupos.map((g, gi) => {
+      const unicasExactas = new Set(g.asignaciones.map(a =>
+        a.funcionClave + '|' + a.habitacionClave)).size;
+      const sobrantes = g.asignaciones.length - unicasExactas;
+      return `
+      <div class="grupo-duplicado" data-grupo="${gi}">
+        <h4>${esc(g.nombre)} · ${g.turno === 'tarde' ? 'Tardes' : 'Mañanas'}</h4>
+        <p class="panel-ayuda">Elige qué asignación se queda si quieres dejar solo una:</p>
+        ${g.asignaciones.map((a, ai) => `
+          <label class="asignacion-duplicado">
+            <input type="radio" name="dup-grupo-${gi}" value="${ai}" ${ai === 0 ? 'checked' : ''}>
+            <span>${esc(a.etiqueta)}</span>
+          </label>`).join('')}
+        <button class="btn-secundario" data-dup-accion="quedarse" data-grupo="${gi}">
+          Quedarme con la elegida y quitar las demás de este turno</button>
+        ${sobrantes > 0 ? `<button class="btn-secundario" data-dup-accion="exactos" data-grupo="${gi}">
+          Quitar copias exactas sobrantes (${sobrantes}), conservando una</button>` : ''}
+        ${g.habitaciones.length > 1 ? `
+          <label class="campo"><span>Habitación correcta</span>
+            <select id="dupHab-${gi}">
+              ${g.habitaciones.map(h => `<option value="${esc(h)}">
+                ${esc(h || 'sin habitación')}</option>`).join('')}
+            </select>
+          </label>
+          <button class="btn-secundario" data-dup-accion="habitacion" data-grupo="${gi}">
+            Dejar esta habitación en todas sus copias</button>` : ''}
+        <button class="btn-secundario" data-dup-accion="aceptar" data-grupo="${gi}">
+          ✅ Está correcto / mantener todas</button>
+      </div>`;
+    }).join('');
+  }
+  return `
+  <section class="bloque panel-seccion">
+    <h3>🔎 Revisar duplicados</h3>
+    <p class="panel-ayuda">Escanea los datos ya guardados: mismo nombre y turno en
+      otra planta/zona o con habitación distinta, y copias exactas en la misma
+      función. Nada se quita sin que lo confirmes aquí.</p>
+    <p class="imp-msg ${esc(panelDatos.dupMensajeTipo)}">${esc(panelDatos.dupMensaje)}</p>
+    ${cuerpo}
+  </section>`;
+}
+
+function renderPanelDatos() {
+  const cont = $('#vistaPanelDatos');
+  const numDup = escanearDuplicadosActuales(db).length;
+  const seccionBtn = (id, etiqueta) =>
+    `<button data-panel-seccion="${id}" class="${panelDatos.seccion === id ? 'activo' : ''}">${etiqueta}</button>`;
+  cont.innerHTML = `
+  <div class="panel-datos">
+    <div class="panel-cabecera">
+      <button class="icono" id="panelVolver" aria-label="Volver a Gestión">←</button>
+      <h2>Datos</h2>
+    </div>
+    <p class="panel-ayuda">Importar, exportar y revisar duplicados, todo en un sitio.</p>
+    <div class="panel-secciones">
+      ${seccionBtn('exportar', '⬇️ Exportar')}
+      ${seccionBtn('importar', '⬆️ Importar')}
+      ${seccionBtn('duplicados', '🔎 Duplicados' + (numDup ? ' (' + numDup + ')' : ''))}
+    </div>
+    ${panelDatos.seccion === 'exportar' ? htmlSeccionExportarPanel()
+      : panelDatos.seccion === 'importar' ? htmlSeccionImportarPanel()
+      : htmlSeccionDuplicadosPanel()}
+  </div>`;
+  montarPanelDatos(cont);
+}
+
+function detectarTipoImportacionPanel() {
+  try {
+    const datos = JSON.parse(panelDatos.impTexto);
+    const tipo = datos && datos.tipo === 'parche' ? 'parche' : 'completa';
+    if (tipo !== panelDatos.impTipoDetectado) {
+      panelDatos.impTipoDetectado = tipo;
+      panelDatos.impModo = modoImportacionPorDefecto(datos);
+    }
+  } catch (e) { /* aún no es JSON válido: no tocar el modo */ }
+}
+
+function montarPanelDatos(cont) {
+  cont.querySelector('#panelVolver').addEventListener('click', cerrarPanelDatos);
+  cont.querySelectorAll('[data-panel-seccion]').forEach(b =>
+    b.addEventListener('click', () => {
+      panelDatos.seccion = b.dataset.panelSeccion;
+      renderPanelDatos();
+    }));
+
+  /* --- Exportar --- */
+  const selAlcance = cont.querySelector('#expAlcance');
+  if (selAlcance) {
+    selAlcance.addEventListener('change', () => {
+      panelDatos.expAlcance = selAlcance.value;
+      panelDatos.expMensaje = '';
+      renderPanelDatos();
+    });
+    const selPlanta = cont.querySelector('#expPlanta');
+    selPlanta.addEventListener('change', () => {
+      panelDatos.expPlanta = selPlanta.value;
+      panelDatos.expZonaId = ''; panelDatos.expFuncionId = '';
+      renderPanelDatos();
+    });
+    const selZona = cont.querySelector('#expZona');
+    selZona.addEventListener('change', () => {
+      panelDatos.expZonaId = selZona.value;
+      panelDatos.expFuncionId = '';
+      renderPanelDatos();
+    });
+    const selFuncion = cont.querySelector('#expFuncion');
+    selFuncion.addEventListener('change', () => {
+      panelDatos.expFuncionId = selFuncion.value;
+      renderPanelDatos();
+    });
+    cont.querySelector('#expCopiar').addEventListener('click', async () => {
+      const ta = cont.querySelector('#expTxt');
+      try {
+        await navigator.clipboard.writeText(ta.value);
+        panelDatos.expMensaje = 'JSON copiado al portapapeles.';
+        panelDatos.expMensajeTipo = 'ok';
+      } catch (err) {
+        ta.focus(); ta.select();
+        try {
+          document.execCommand('copy');
+          panelDatos.expMensaje = 'JSON copiado al portapapeles.';
+          panelDatos.expMensajeTipo = 'ok';
+        } catch (e2) {
+          panelDatos.expMensaje = 'No se pudo copiar. Selecciona y copia manualmente.';
+          panelDatos.expMensajeTipo = 'err';
+        }
+      }
+      renderPanelDatos();
+    });
+    cont.querySelector('#expGuardar').addEventListener('click', () => {
+      try {
+        const datos = construirExportacion(db, {
+          tipo: panelDatos.expAlcance, planta: panelDatos.expPlanta,
+          zonaId: panelDatos.expZonaId, funcionId: panelDatos.expFuncionId
+        });
+        const blob = new Blob([JSON.stringify(datos, null, 2)],
+          { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = nombreArchivoExportacion(datos, hoyISO());
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        panelDatos.expMensaje = 'Archivo descargado: ' + a.download;
+        panelDatos.expMensajeTipo = 'ok';
+      } catch (err) {
+        panelDatos.expMensaje = 'No se pudo generar el archivo.';
+        panelDatos.expMensajeTipo = 'err';
+      }
+      renderPanelDatos();
+    });
+  }
+
+  /* --- Importar --- */
+  const taImp = cont.querySelector('#impTxt');
+  if (taImp) {
+    taImp.addEventListener('input', () => {
+      panelDatos.impTexto = taImp.value;
+      panelDatos.impPlan = null;
+      panelDatos.impResultado = '';
+      detectarTipoImportacionPanel();
+      cont.querySelectorAll('input[name="impModo"]').forEach(r =>
+        { r.checked = r.value === panelDatos.impModo; });
+    });
+    cont.querySelectorAll('input[name="impModo"]').forEach(r =>
+      r.addEventListener('change', () => {
+        panelDatos.impModo = r.value;
+        panelDatos.impPlan = null;
+        panelDatos.impResultado = '';
+        renderPanelDatos();
+      }));
+    cont.querySelector('#impFile').addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      try {
+        panelDatos.impTexto = await file.text();
+        panelDatos.impPlan = null;
+        panelDatos.impResultado = '';
+        panelDatos.impTipoDetectado = null;
+        detectarTipoImportacionPanel();
+        panelDatos.impMensaje = 'Archivo cargado: ' + file.name +
+          '. Pulsa «Analizar».';
+        panelDatos.impMensajeTipo = 'ok';
+      } catch (err) {
+        panelDatos.impMensaje = 'No se pudo leer el archivo.';
+        panelDatos.impMensajeTipo = 'err';
+      }
+      renderPanelDatos();
+    });
+    cont.querySelector('#impPegar').addEventListener('click', async () => {
+      try {
+        if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
+          throw new Error('no-soportado');
+        }
+        const texto = await navigator.clipboard.readText();
+        if (!texto) throw new Error('vacio');
+        panelDatos.impTexto = texto;
+        panelDatos.impPlan = null;
+        panelDatos.impResultado = '';
+        panelDatos.impTipoDetectado = null;
+        detectarTipoImportacionPanel();
+        panelDatos.impMensaje = 'Texto pegado. Pulsa «Analizar».';
+        panelDatos.impMensajeTipo = 'ok';
+      } catch (err) {
+        panelDatos.impMensaje = 'No se pudo leer el portapapeles. Pega el texto manualmente.';
+        panelDatos.impMensajeTipo = 'err';
+      }
+      renderPanelDatos();
+    });
+    cont.querySelector('#impAnalizar').addEventListener('click', () => {
+      panelDatos.impResultado = '';
+      try {
+        const datos = JSON.parse(panelDatos.impTexto);
+        panelDatos.impPlan = prepararImportacion(db, datos, panelDatos.impModo);
+        panelDatos.impMensaje = panelDatos.impPlan.conflictos.length
+          ? 'Análisis listo: revisa los posibles duplicados antes de aplicar.'
+          : 'Análisis listo: sin duplicados sospechosos.';
+        panelDatos.impMensajeTipo = 'ok';
+      } catch (err) {
+        panelDatos.impPlan = null;
+        panelDatos.impMensaje = err instanceof SyntaxError
+          ? 'El texto no es JSON válido.' : err.message;
+        panelDatos.impMensajeTipo = 'err';
+      }
+      renderPanelDatos();
+    });
+    const btnCancelar = cont.querySelector('#impCancelarAnalisis');
+    if (btnCancelar) btnCancelar.addEventListener('click', () => {
+      panelDatos.impPlan = null;
+      panelDatos.impMensaje = 'Análisis cancelado. No se ha cambiado nada.';
+      panelDatos.impMensajeTipo = '';
+      renderPanelDatos();
+    });
+    const btnAplicar = cont.querySelector('#impAplicar');
+    if (btnAplicar) btnAplicar.addEventListener('click', () => {
+      const plan = panelDatos.impPlan;
+      if (!plan) return;
+      if (plan.modo === 'todo' &&
+          !confirm('Se reemplazarán TODOS los datos actuales. ¿Aplicar?')) return;
+      const decisiones = {};
+      plan.conflictos.forEach(c => {
+        const elegido = cont.querySelector(
+          'input[name="' + c.id + '"]:checked');
+        decisiones[c.id] = elegido ? elegido.value : 'mover';
+      });
+      try {
+        const resultado = aplicarImportacion(db, plan, decisiones, {
+          generarId: uid, uiPorDefecto: dbPorDefecto().ui
+        });
+        db = resultado.db;
+        migrarDB(db);
+        db.ui.vista = 'gestion';
+        limpiarRegistrosDeOtrosDias();
+        guardarDB();
+        panelDatos.impResultado = textoResumenImportacion(resultado.resumen, plan.modo);
+        panelDatos.impPlan = null;
+        panelDatos.impMensaje = '';
+        renderFiltros(); renderGestion(); renderAseo();
+        renderChipsOrden(); renderTabsMenu(); renderMenus();
+      } catch (err) {
+        panelDatos.impMensaje = err.message;
+        panelDatos.impMensajeTipo = 'err';
+      }
+      renderPanelDatos();
+    });
+  }
+
+  /* --- Duplicados manuales --- */
+  cont.querySelectorAll('[data-dup-accion]').forEach(btn =>
+    btn.addEventListener('click', () => {
+      const gi = Number(btn.dataset.grupo);
+      const grupo = escanearDuplicadosActuales(db)[gi];
+      if (!grupo) { renderPanelDatos(); return; }
+      const accion = btn.dataset.dupAccion;
+      try {
+        let resultado;
+        if (accion === 'aceptar') {
+          resultado = aplicarResolucionDuplicados(db, grupo.firma, { tipo: 'aceptar' });
+          panelDatos.dupMensaje = 'Marcado como correcto: no volverá a avisar de ' +
+            grupo.nombre + ' mientras no cambien sus ubicaciones.';
+        } else if (accion === 'quedarse') {
+          const elegido = cont.querySelector(
+            'input[name="dup-grupo-' + gi + '"]:checked');
+          const indice = elegido ? Number(elegido.value) : 0;
+          const quedan = grupo.asignaciones[indice];
+          if (!confirm('¿Quedarte con «' + quedan.etiqueta + '» y quitar las demás ' +
+              'asignaciones de ' + grupo.nombre + ' en este turno?')) return;
+          resultado = aplicarResolucionDuplicados(db, grupo.firma,
+            { tipo: 'quedarse-con-una', indiceAsignacion: indice });
+          panelDatos.dupMensaje = 'Hecho: quitadas ' + resultado.resumen.eliminadas +
+            ' asignaciones de ' + grupo.nombre + ' en este turno.';
+        } else if (accion === 'exactos') {
+          if (!confirm('¿Quitar las copias exactas sobrantes de ' + grupo.nombre +
+              ', conservando una por función?')) return;
+          resultado = aplicarResolucionDuplicados(db, grupo.firma,
+            { tipo: 'quitar-exactos' });
+          panelDatos.dupMensaje = 'Hecho: quitadas ' + resultado.resumen.eliminadas +
+            ' copias exactas sobrantes.';
+        } else if (accion === 'habitacion') {
+          const sel = cont.querySelector('#dupHab-' + gi);
+          const habitacion = sel ? sel.value : '';
+          if (!confirm('¿Dejar la habitación «' + (habitacion || 'sin habitación') +
+              '» en todas las copias de ' + grupo.nombre + '?')) return;
+          resultado = aplicarResolucionDuplicados(db, grupo.firma,
+            { tipo: 'sincronizar-habitacion', habitacion });
+          panelDatos.dupMensaje = 'Habitación sincronizada en ' +
+            resultado.resumen.sincronizadas + ' copias de ' + grupo.nombre + '.';
+        }
+        db = resultado.db;
+        guardarDB();
+        panelDatos.dupMensajeTipo = 'ok';
+        renderFiltros(); renderGestion(); renderAseo(); renderMenus();
+      } catch (err) {
+        panelDatos.dupMensaje = err.message;
+        panelDatos.dupMensajeTipo = 'err';
+      }
+      renderPanelDatos();
+    }));
 }
 
 /* ---------- Modales ---------- */
@@ -2356,6 +3594,7 @@ function cambiarVista(vista) {
   $('#vistaMenus').hidden   = vista !== 'menus';
   $('#vistaGestion').hidden = vista !== 'gestion';
   $('#vistaEditorResidente').hidden = true;
+  $('#vistaPanelDatos').hidden = true;
   $('#barraProgreso').hidden = vista !== 'aseo';
   $('#resumenMenus').hidden  = vista !== 'menus';
   $('#panelAseo').hidden = vista !== 'aseo';
@@ -2521,143 +3760,7 @@ $('#vistaGestion').addEventListener('click', (e) => {
       cargarEjemplo();
       break;
 
-    case 'exportar': {
-      const txt = JSON.stringify(db, null, 2);
-      abrirModal(`
-        <h3 class="modal-titulo">Exportar datos</h3>
-        <p class="modal-ayuda">Copia este texto o guarda un archivo .json como copia de seguridad.</p>
-        <textarea class="area" id="expTxt" rows="9" readonly>${esc(txt)}</textarea>
-        <p class="imp-msg" id="expMsg"></p>
-        <div class="modal-botones">
-          <button class="btn-secundario" data-cerrar>Cerrar</button>
-          <button class="btn-primario" id="expCopiar">Copiar</button>
-        </div>
-        <div class="modal-botones">
-          <button class="btn-secundario" id="expGuardar">💾 Guardar .json</button>
-        </div>`, (caja) => {
-        const msg = caja.querySelector('#expMsg');
-
-        caja.querySelector('#expCopiar').addEventListener('click', async () => {
-          const ta = caja.querySelector('#expTxt');
-          try {
-            await navigator.clipboard.writeText(ta.value);
-            caja.querySelector('#expCopiar').textContent = '¡Copiado!';
-            msg.textContent = 'JSON copiado al portapapeles.';
-            msg.className = 'imp-msg ok';
-          } catch (err) {
-            ta.focus(); ta.select();
-            try {
-              document.execCommand('copy');
-              caja.querySelector('#expCopiar').textContent = '¡Copiado!';
-              msg.textContent = 'JSON copiado al portapapeles.';
-              msg.className = 'imp-msg ok';
-            } catch (e2) {
-              msg.textContent = 'No se pudo copiar. Selecciona y copia manualmente.';
-              msg.className = 'imp-msg err';
-            }
-          }
-        });
-
-        caja.querySelector('#expGuardar').addEventListener('click', () => {
-          try {
-            const blob = new Blob([txt], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'aseo-menus-' + hoyISO() + '.json';
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-            msg.textContent = 'Archivo descargado.';
-            msg.className = 'imp-msg ok';
-          } catch (err) {
-            msg.textContent = 'No se pudo generar el archivo.';
-            msg.className = 'imp-msg err';
-          }
-        });
-      });
-      break;
-    }
-
-    case 'importar':
-      abrirModal(`
-        <h3 class="modal-titulo">Importar datos</h3>
-        <p class="modal-ayuda">Pega una copia exportada, elige un archivo .json o pégala desde el portapapeles. Se reemplazarán los datos actuales.</p>
-        <textarea class="area" id="impTxt" rows="9" placeholder='{"zonas":[...]}'></textarea>
-        <p class="imp-msg" id="impMsg"></p>
-        <div class="modal-botones">
-          <label class="btn-secundario">
-            📁 Elegir archivo .json
-            <input type="file" id="impFile" accept=".json,application/json" hidden>
-          </label>
-          <button class="btn-secundario" id="impPegar">📋 Pegar</button>
-        </div>
-        <div class="modal-botones">
-          <button class="btn-secundario" data-cerrar>Cancelar</button>
-          <button class="btn-primario" id="impOk">Importar</button>
-        </div>`, (caja) => {
-        const ta  = caja.querySelector('#impTxt');
-        const msg = caja.querySelector('#impMsg');
-        const setMsg = (texto, tipo) => {
-          msg.textContent = texto || '';
-          msg.className = 'imp-msg' + (tipo ? ' ' + tipo : '');
-        };
-
-        /* a) Elegir archivo .json */
-        caja.querySelector('#impFile').addEventListener('change', async (ev) => {
-          const file = ev.target.files && ev.target.files[0];
-          if (!file) return;
-          try {
-            const texto = await file.text();
-            ta.value = texto;
-            setMsg('Archivo cargado: ' + file.name, 'ok');
-          } catch (err) {
-            setMsg('No se pudo leer el archivo.', 'err');
-          } finally {
-            ev.target.value = '';
-          }
-        });
-
-        /* b) Pegar desde el portapapeles */
-        caja.querySelector('#impPegar').addEventListener('click', async () => {
-          try {
-            if (!navigator.clipboard || typeof navigator.clipboard.readText !== 'function') {
-              throw new Error('no-soportado');
-            }
-            const texto = await navigator.clipboard.readText();
-            if (!texto) {
-              setMsg('El portapapeles está vacío.', 'err');
-              return;
-            }
-            ta.value = texto;
-            setMsg('Texto pegado desde el portapapeles.', 'ok');
-          } catch (err) {
-            setMsg('No se pudo leer el portapapeles. Pega el texto manualmente.', 'err');
-          }
-        });
-
-        /* Importar: validación y reemplazo (idéntico al original) */
-        caja.querySelector('#impOk').addEventListener('click', () => {
-          try {
-            const datos = JSON.parse(ta.value);
-            if (!datos || !Array.isArray(datos.zonas)) throw new Error('formato');
-            const base = dbPorDefecto();
-            db.zonas = datos.zonas;
-            db.registro = datos.registro && typeof datos.registro === 'object' ? datos.registro : {};
-            db.ui = { ...base.ui, ...(datos.ui || {}) };
-            migrarDB(db);
-            limpiarRegistrosDeOtrosDias();
-            guardarDB(); cerrarModal();
-            renderFiltros(); renderGestion(); renderAseo();
-            renderChipsOrden(); renderTabsMenu(); renderMenus();
-            cambiarVista(db.ui.vista || 'aseo');
-          } catch (err) {
-            setMsg('El texto no tiene un formato válido.', 'err');
-          }
-        });
-      });
-      break;
+    case 'panel-datos': abrirPanelDatos('exportar'); break;
 
     case 'borrar-todo':
       if (!confirm('¿Borrar TODOS los datos de este dispositivo? Esta acción no se puede deshacer.')) return;
