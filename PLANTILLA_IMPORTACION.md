@@ -2,13 +2,222 @@
 
 Este documento explica cómo transformar un listado informal de residentes,
 zonas y funciones en el JSON exacto que acepta el panel
-**Gestión → Datos → Importar** de la PWA *Aseo y Menús*.
+**Gestión → Datos → Importar** de la PWA *Aseo y Menús*. Es la referencia
+completa; para el uso diario, la propia app trae un **prompt maestro**
+listo para copiar en **Gestión → Datos → Importar → «📋 Copiar prompt
+maestro»** (ver §0), con el mismo contenido esencial.
 
 **Regla principal: genera un parche salvo que el usuario pida restaurar o
 sustituir todos sus datos.** Si te pasa una planta nueva, una zona o una
 función, el JSON incluye solo esa parte: al importarlo en modo
 «Añadir / actualizar sin borrar» se suma a lo que ya hay (por ejemplo, la
 3ª planta nueva no toca la 2ª planta que ya tiene en la app).
+
+## Índice
+
+0. [Prompt maestro listo para copiar](#0-prompt-maestro-listo-para-copiar)
+1. [Estructura de datos esperada](#1-estructura-de-datos-esperada)
+2. [Referencia de campos](#2-referencia-de-campos)
+3. [Valores válidos (enums)](#3-valores-válidos-enums) — incluye las
+   [dietas personalizadas](#34-menús)
+4. [Reglas de normalización](#4-reglas-de-normalización) — interpretar
+   listas informales, duplicados y mudanzas
+5. [Ejemplos de transformación](#5-ejemplos-de-transformación) — incluido
+   un [parche con dieta personalizada](#ejemplo-5--parche-con-una-dieta-personalizada)
+6. [Checklist antes de devolver el JSON](#6-checklist-antes-de-devolver-el-json)
+7. [Qué devolver al usuario](#7-qué-devolver-al-usuario)
+8. [Errores comunes a evitar](#8-errores-comunes-a-evitar)
+
+---
+
+## 0. Prompt maestro listo para copiar
+
+En la app: **Gestión → Datos → Importar**, tarjeta «🤖 Crear importación
+con una IA». El botón **«📋 Copiar prompt maestro»** copia el texto de
+abajo para pegarlo en la IA que prefiera el usuario, junto a sus listas o
+fichas de referencia; la IA devuelve el JSON listo para pegar en el mismo
+panel y pulsar **Analizar**. El botón «Ver prompt» despliega el texto en
+la propia app.
+
+La casilla **«Incluir mi estructura actual»** (activada por defecto) añade
+al final del prompt solo la estructura ya guardada —plantas, zonas,
+funciones con su turno y dietas personalizadas ya creadas con su `id`,
+nombre y emoji— para que la IA reutilice nombres e ids exactos y no
+duplique nada. **Nunca incluye nombres de residentes ni ningún dato
+personal.** Las listas que el usuario adjunte a su IA son cosa suya.
+
+Este es el texto base exacto que genera el botón sin la estructura
+dinámica (si cambia el botón, cambia también aquí: una sola verdad):
+
+<!-- PROMPT_MAESTRO_INICIO -->
+````text
+Eres mi ayudante para crear un archivo de importación JSON para la app
+«Aseo y Menús» (Aseos-v2). Te adjuntaré listas o fichas informales de
+residentes (texto, fotos o documentos). Tu tarea es convertirlas en UN
+único JSON válido que yo pegaré en Gestión → Datos → Importar.
+
+## Cómo debes responder
+
+- Responde SOLO con el JSON, dentro de un bloque de código json.
+  Sin saludos, sin explicaciones y sin texto antes o después.
+- Si falta información imprescindible o algo es ambiguo (qué planta o
+  zona es, si la lista es todo o solo una parte, un nombre ilegible),
+  PREGÚNTAME antes de generar nada. No inventes datos.
+- Nombres, habitaciones y textos, tal cual vengan en mis listas, con
+  su capitalización natural. Lo tachado se ignora. Lo que no se lea,
+  se pregunta: no se adivina.
+
+## Parche o copia completa
+
+- Por defecto genera un PARCHE: incluye solo la planta, zona o función
+  de mis listas, para no tocar lo que ya tengo guardado. Al importarlo
+  elegiré «Añadir / actualizar sin borrar».
+- Solo genera una copia completa si te pido expresamente restaurar o
+  sustituir todos mis datos.
+- Alcance exacto del parche (usa estos campos, ni más ni menos):
+  planta: {"tipo":"planta","planta":"3ª planta"} y en "zonas" solo las
+    zonas de esa planta, con todas sus funciones.
+  zona: {"tipo":"zona","planta":"3ª planta","zona":"UCC"} y en "zonas"
+    una sola zona, con todas sus funciones.
+  funcion: {"tipo":"funcion","planta":"3ª planta","zona":"UCC",
+    "funcion":"Función 1","turno":"manana"} y en "zonas" una sola zona
+    con una sola función dentro.
+- Copia completa: "tipo":"completa", "alcance":{"tipo":"todo"}.
+- Un parche nunca lleva "registro", "ui" ni "duplicadosAceptados".
+  No los inventes en ningún caso.
+
+## Esquema exacto
+
+Raíz: {"tipo":"parche"|"completa", "version":1, "alcance":{...},
+       "zonas":[...], "tiposDietaPersonalizados":[...] (solo si se usa
+       alguna dieta personalizada)}
+Zona: {"id", "nombre" (unidad, ej. "UCC"/"UAD"/"UBA"),
+       "planta" (ej. "2ª planta"), "funciones":[...]}
+Función: {"id", "nombre", "turno":"manana"|"tarde", "residentes":[...]}
+Residente: {"id", "nombre", "habitacion" (string, "" si no se sabe),
+       "modalidad", "prioridad", "menuDesayuno", "menuComida",
+       "menuMerienda", "menuCena", "diabetico":true|false}
+
+Valores válidos (exactos, sin tildes ni mayúsculas):
+- turno: "manana" (mañanas) o "tarde" (tardes/acostadas).
+- modalidad (ducha, solo turno de mañana): "L,X,V" (lunes, miércoles
+  y viernes) o "M,J,S" (martes, jueves y sábado). El domingo nunca
+  cuenta: ignóralo aunque la lista lo mencione. En tarde pon "L,X,V".
+- prioridad: "alta" (prioritario), "media" (comedor) o "normal".
+  Sin indicación: "normal".
+- menuDesayuno y menuMerienda: "cafe" (☕ Café), "cacao" (🍫 Cacao), "turmix" (🥤 Turmix),
+  o el id de una dieta personalizada definida en el archivo.
+- menuComida y menuCena: "turmix" (🥤 Turmix), "facil" (🥣 Fácil masticación), "basal" (🍽️ Basal),
+  o el id de una dieta personalizada definida en el archivo.
+  Cada comida es independiente: no copies una a la otra si la lista
+  solo habla de una.
+- diabetico: true si la lista dice diabético/a o dieta diabética;
+  si no, false. Es un booleano, sin comillas.
+- Sin menús indicados, usa por defecto menuDesayuno "cafe",
+  menuComida "basal", menuMerienda "cafe", menuCena "basal".
+
+## Dietas personalizadas
+
+- Si una dieta de la lista no es ninguna preestablecida («sin gluten»,
+  «astringente», «sin sal»…), NO la fuerces a "basal" ni a otra
+  preestablecida, y no pongas su nombre como valor de menú.
+- Crea su definición una sola vez en la raíz, en
+  "tiposDietaPersonalizados": {"id":"dieta-<slug-del-nombre>",
+  "nombre":"<nombre tal cual>", "emoji":"<un emoji acorde, o 🍽️>"}.
+  Nombre máximo 40 caracteres y distinto de las preestablecidas.
+- En cada comida que la lleve, el campo de menú vale ese id exacto,
+  p. ej. "menuComida":"dieta-sin-gluten".
+- Toda dieta personalizada referenciada debe venir definida en el
+  mismo archivo; en un parche, solo las definiciones que usen los
+  residentes incluidos, ni una más ni una menos.
+- Si abajo te doy mi estructura actual y la dieta ya existe ahí,
+  reutiliza su id, nombre y emoji exactos y no la redefinas con otro id.
+
+## IDs y duplicados
+
+- IDs únicos en todo el archivo y deterministas por slug (minúsculas,
+  sin acentos, guiones): zona-<planta>-<zona>,
+  funcion-<planta>-<zona>-<funcion>-<turno>,
+  residente-<planta>-<zona>-<funcion>-<turno>-<nombre>-<habitacion>.
+  Nada de IDs aleatorios ni "residente-001".
+- Una copia del residente por función: si está en mañana y en tarde,
+  va en las dos funciones con nombre, habitación y datos EXACTAMENTE
+  iguales (misma grafía) e IDs distintos.
+- Nunca repitas a la misma persona dos veces en la misma función, ni
+  la pongas en dos funciones del mismo turno salvo que la lista lo
+  diga expresamente.
+- Si alguien se ha mudado de habitación o zona, incluye solo su
+  ubicación nueva, nunca la vieja «por si acaso».
+- Dos personas con el mismo nombre no se fusionan: cada una con su
+  habitación.
+
+## Ejemplo mínimo válido (parche con dieta personalizada)
+
+```json
+{
+  "tipo": "parche",
+  "version": 1,
+  "alcance": {
+    "tipo": "zona",
+    "planta": "3ª planta",
+    "zona": "UBA"
+  },
+  "tiposDietaPersonalizados": [
+    {
+      "id": "dieta-sin-gluten",
+      "nombre": "Sin gluten",
+      "emoji": "🌾"
+    }
+  ],
+  "zonas": [
+    {
+      "id": "zona-3-planta-uba",
+      "nombre": "UBA",
+      "planta": "3ª planta",
+      "funciones": [
+        {
+          "id": "funcion-3-planta-uba-funcion-2-manana",
+          "nombre": "Función 2",
+          "turno": "manana",
+          "residentes": [
+            {
+              "id": "residente-3-planta-uba-funcion-2-manana-ana-ejemplo-301",
+              "nombre": "Ana Ejemplo",
+              "habitacion": "301",
+              "modalidad": "L,X,V",
+              "prioridad": "normal",
+              "menuDesayuno": "cafe",
+              "menuComida": "dieta-sin-gluten",
+              "menuMerienda": "cafe",
+              "menuCena": "dieta-sin-gluten",
+              "diabetico": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
+## Checklist antes de responder (verifícala en silencio)
+
+- [ ] Solo el bloque json, sin texto extra; JSON parseable, sin
+      comentarios ni comas finales.
+- [ ] "tipo", "version":1, "alcance" exacto y "zonas" array; el parche
+      incluye solo su alcance y no lleva registro/ui/duplicados.
+- [ ] Planta, zona y función correctas, sin asumir "2ª planta" para
+      una planta nueva.
+- [ ] Todos los enums válidos; modalidad sin domingo; "habitacion"
+      como string; "diabetico" booleano.
+- [ ] IDs únicos y deterministas; una sola grafía por persona;
+      nadie repetido en la misma función.
+- [ ] Cada dieta personalizada referenciada está definida una sola
+      vez en "tiposDietaPersonalizados" y no sobra ninguna definición.
+
+Cuando te pase las listas, genera el JSON siguiendo todo lo anterior.
+````
+<!-- PROMPT_MAESTRO_FIN -->
 
 ---
 
@@ -35,19 +244,26 @@ El JSON de importación tiene esta forma:
               "habitacion": "101",
               "modalidad": "L,X,V" | "M,J,S",
               "prioridad": "alta" | "media" | "normal",
-              "menuDesayuno": "cafe" | "cacao" | "turmix",
-              "menuComida":   "turmix" | "facil" | "basal",
-              "menuMerienda": "cafe" | "cacao" | "turmix",
-              "menuCena":     "turmix" | "facil" | "basal",
+              "menuDesayuno": "cafe" | "cacao" | "turmix" | "<id-dieta-personalizada>",
+              "menuComida":   "turmix" | "facil" | "basal" | "<id-dieta-personalizada>",
+              "menuMerienda": "cafe" | "cacao" | "turmix" | "<id-dieta-personalizada>",
+              "menuCena":     "turmix" | "facil" | "basal" | "<id-dieta-personalizada>",
               "diabetico":    true | false
             }
           ]
         }
       ]
     }
+  ],
+  "tiposDietaPersonalizados": [
+    { "id": "dieta-sin-gluten", "nombre": "Sin gluten", "emoji": "🌾" }
   ]
 }
 ```
+
+`tiposDietaPersonalizados` solo va si algún residente usa una dieta
+personalizada (ver §3.4 y §4.5): define su nombre y su emoji, y el residente
+la referencia por su `id` en el campo de menú que corresponda.
 
 **Solo `zonas` es obligatorio.** Un JSON así, sin más, se trata como copia
 completa/antigua: el modo por defecto al importarlo es reemplazar todo,
@@ -65,9 +281,10 @@ aunque también puedes elegir fusionarlo o reemplazar solo sus secciones
 | Restaurar una copia de seguridad o empezar de cero con un listado completo | Copia completa | **Reemplazar todo** |
 | No está claro si el listado es todo lo que hay o solo una parte | **Pregunta antes de generar**; si no puede responder, genera parche (es lo que no borra) | Añadir / actualizar sin borrar |
 
-El modo recomendado se dice **fuera del JSON**, en el texto que acompaña a
-tu respuesta (ver §7). Dentro del JSON no va ningún campo de modo: el modo
-lo elige el usuario en el panel al importar.
+Dentro del JSON no va ningún campo de modo: el modo lo elige el usuario
+en el panel al importar (para un parche, «Añadir / actualizar sin borrar»
+es el que la app propone por defecto). Tu respuesta es solo el JSON
+(ver §7): no añadas texto acompañante.
 
 #### Formato exacto de un parche
 
@@ -90,7 +307,9 @@ El `alcance` exacto según el caso (usa siempre estos campos, ni más ni menos):
   y en `zonas` va **una sola zona con una sola función** dentro.
 
 Un parche **nunca** lleva `registro`, `ui` ni `duplicadosAceptados`: no los
-inventes y no los copies de otra exportación. En modo «Añadir / actualizar
+inventes y no los copies de otra exportación. Sí puede llevar
+`tiposDietaPersonalizados`, pero **solo las definiciones que usan los
+residentes incluidos** en el parche (ver §3.4). En modo «Añadir / actualizar
 sin borrar» el parche no borra nada de lo que no incluye; en modo
 «Reemplazar solo las secciones incluidas» solo se sustituyen las funciones
 incluidas.
@@ -164,6 +383,7 @@ completa y nunca en los parches: tú no debes generarla.
 | `version` | `1` | sí | Versión del formato |
 | `alcance` | objeto | sí | Exacto según §1.1 (`todo`/`planta`/`zona`/`funcion`) |
 | `zonas` | array | sí | Solo la parte que cubre el alcance |
+| `tiposDietaPersonalizados` | array de `{id, nombre, emoji}` | solo si se usa alguna | Definiciones de dietas personalizadas referenciadas por los residentes. En un parche, solo las usadas por los incluidos. Ver §3.4 |
 | `registro`, `ui`, `duplicadosAceptados` | — | no | **No generarlos.** Solo se devuelven tal cual si venían en una copia completa del usuario que te pidió modificar |
 
 
@@ -191,10 +411,10 @@ completa y nunca en los parches: tú no debes generarla.
 | `habitacion` | string | recomendado | Número o código de habitación. Si no se sabe, `""` |
 | `modalidad` | `"L,X,V"` \| `"M,J,S"` | sí | Solo tiene efecto en turno `manana`. Ver §4.3 |
 | `prioridad` | `"alta"` \| `"media"` \| `"normal"` | sí | Ver §4.4 |
-| `menuDesayuno` | `"cafe"` \| `"cacao"` \| `"turmix"` | sí | Ver §4.5 |
-| `menuComida` | `"turmix"` \| `"facil"` \| `"basal"` | sí | Ver §4.5 |
-| `menuMerienda` | `"cafe"` \| `"cacao"` \| `"turmix"` | sí | Ver §4.5 |
-| `menuCena` | `"turmix"` \| `"facil"` \| `"basal"` | sí | Ver §4.5 |
+| `menuDesayuno` | `"cafe"` \| `"cacao"` \| `"turmix"` \| id de dieta personalizada | sí | Ver §3.4 y §4.5 |
+| `menuComida` | `"turmix"` \| `"facil"` \| `"basal"` \| id de dieta personalizada | sí | Ver §3.4 y §4.5 |
+| `menuMerienda` | `"cafe"` \| `"cacao"` \| `"turmix"` \| id de dieta personalizada | sí | Ver §3.4 y §4.5 |
+| `menuCena` | `"turmix"` \| `"facil"` \| `"basal"` \| id de dieta personalizada | sí | Ver §3.4 y §4.5 |
 | `diabetico` | `true` \| `false` | recomendado | Marca 🩸 en Menús y Gestión. Si falta, se asume `false`. Ver §4.5 |
 
 ---
@@ -242,11 +462,50 @@ desayuno/merienda ni `"cafe"`/`"cacao"` en comida/cena.
 Cada comida es **independiente**: desayuno y merienda pueden ser distintos,
 y comida y cena también (p. ej. comida `"facil"` y cena `"turmix"`).
 
+**Dietas personalizadas**: además de las preestablecidas, el usuario puede
+crear tipos propios con nombre y emoji libres (p. ej. «Sin gluten» 🌾,
+«Astringente» 🥣, «Sin sal» 🧂). Son **globales y reutilizables**: se
+definen una vez en la raíz y cualquier residente puede usarlas en
+cualquiera de las cuatro comidas:
+
+```json
+"tiposDietaPersonalizados": [
+  { "id": "dieta-sin-gluten", "nombre": "Sin gluten", "emoji": "🌾" }
+]
+```
+
+y en el residente, el campo de menú lleva ese `id` tal cual:
+`"menuComida": "dieta-sin-gluten"`. Reglas:
+
+- El `id` empieza siempre por `dieta-` seguido del slug del nombre
+  (`dieta-sin-gluten`, `dieta-astringente`); si el usuario te pasa una
+  exportación suya, **reutiliza el `id` exacto** que ya tenga esa dieta.
+- `nombre`: texto libre, máximo 40 caracteres, sin repetir el de una
+  preestablecida (Café, Cacao, Turmix, Fácil masticación, Basal) ni el de
+  otra personalizada. `emoji`: un solo emoji; si no se sabe, `"🍽️"`.
+- Incluye la definición **siempre que un residente incluido la referencie**
+  (en un parche, solo las definiciones usadas por los incluidos; en copia
+  completa, todas las que uses). Sin definición, la app no rompe: crea una
+  genérica «Dieta personalizada» 🍽️ que el usuario puede renombrar, pero
+  pierde el nombre y el emoji que querías.
+- Al importar fusionando o reemplazando secciones, las definiciones se
+  fusionan con las que ya haya (por `id` y, si no coincide, por nombre sin
+  mayúsculas ni acentos) sin duplicar; si la dieta ya existía en la app,
+  se conserva el nombre y el emoji que ya tenía y los residentes
+  entrantes se remapean a ese `id`. Si el propio archivo define dos veces
+  la misma dieta con ids distintos, la app se queda con la primera y
+  remapea a los residentes de la segunda. Al reemplazar todo, los tipos
+  del archivo sustituyen a los que hubiera.
+- Al **exportar** desde la app, las definiciones viajan siempre con los
+  residentes que las usan: la copia completa lleva todas las definiciones
+  y un parche solo las usadas por los residentes incluidos.
+
 ### 3.5 `diabetico`
 - `true`  → el residente es diabético; la app lo marca con 🩸 en Menús y Gestión.
 - `false` → no diabético (valor por defecto si el campo falta).
 
-Es solo una marca rápida: la app **no** guarda notas de dieta ni observaciones.
+Es solo una marca rápida: la app no guarda notas de dieta ni observaciones;
+para una dieta con nombre propio están las personalizadas de §3.4.
 
 ---
 
@@ -290,19 +549,19 @@ Los usuarios suelen decir cosas como:
 - "aseo de mañana", "por la mañana", "AM", "mañanas" → `"manana"`
 - "aseo de tarde", "por la tarde", "PM", "tardes" → `"tarde"`
 
-Si no se especifica y la función se llama solo "Aseo", asume `"manana"` y
-**avisa al usuario** de que lo has asumido.
+Si no se especifica y la función se llama solo "Aseo", pregunta antes de
+generar; no lo asumas en silencio.
 
 ### 4.3 Interpretar modalidad de ducha
 Frases típicas:
 - "ducha lunes miércoles y viernes", "L-X-V", "LXV" → `"L,X,V"`
 - "ducha martes jueves y sábado", "M-J-S", "MJS" → `"M,J,S"`
-- "todos los días" o "diario" → **no existe opción**, avisa. La app solo
-  tiene dos modalidades fijas. Lo más cercano es preguntar al usuario.
+- "todos los días" o "diario" → **no existe opción**. La app solo tiene
+  dos modalidades fijas: pregunta al usuario cuál de las dos.
 
 Si un residente de mañana no tiene modalidad indicada:
-- **No inventes.** Pregunta al usuario, o pon `"L,X,V"` por defecto y
-  **marca ese residente como "revisar"** en tu respuesta.
+- **No inventes.** Pregunta al usuario antes de generar; solo si te dice
+  que sigas, pon `"L,X,V"` por defecto.
 
 ### 4.4 Interpretar prioridad
 Sinónimos habituales:
@@ -323,11 +582,21 @@ Sinónimos:
 Interpreta **cada comida por separado**: "café en desayuno y cacao en
 merienda" → `menuDesayuno: "cafe"`, `menuMerienda: "cacao"`. Si solo se
 indica una comida de la pareja (p. ej. "cena triturada"), aplica ese valor
-solo a esa comida y deja la otra por defecto, avisando.
+solo a esa comida y deja la otra con su valor por defecto.
 
 **Diabético**: "diabético/a", "diabetes", "dieta diabética" →
-`"diabetico": true`. Sin indicación → `false`. No inventes notas de dieta:
-la app no las guarda.
+`"diabetico": true`. Sin indicación → `false`.
+
+**Dieta personalizada**: si la fuente nombra una dieta que no es ninguna
+preestablecida («sin gluten», «astringente», «sin sal», «hipocalórica»…),
+**no la fuerces** a basal/fácil/turmix: crea su definición en
+`tiposDietaPersonalizados` (id `dieta-<slug>`, nombre tal como lo diga la
+fuente con capitalización natural y un emoji acorde, o `"🍽️"` si no hay
+uno claro) y pon ese id en las comidas que indique la fuente. La misma
+dieta para varias personas se define **una sola vez** y se referencia en
+todas. Si el usuario ya la tenía creada (te pasó una exportación o el
+prompt maestro trae su estructura actual), reutiliza su `id`, nombre y
+emoji exactos.
 
 **Si un residente no tiene menús indicados**, asigna valores por defecto:
 - `menuDesayuno: "cafe"`
@@ -336,7 +605,7 @@ la app no las guarda.
 - `menuCena:     "basal"`
 - `diabetico:    false`
 
-Y avisa al usuario de que lo has hecho.
+Estos defectos documentados se aplican sin texto extra en la respuesta.
 
 ### 4.6 Agrupar residentes por planta, zona y función
 La jerarquía es **planta → zona → función**: cada zona lleva su `planta`
@@ -377,16 +646,14 @@ Reglas al generar:
 - **Cambio de habitación o de zona/planta**: si alguien se ha movido, en el
   parche va **solo su ubicación nueva**, con la habitación nueva en todas
   sus copias del parche. No incluyas la ubicación vieja como si siguiera
-  vigente ni generes las dos «por si acaso». En el texto que acompaña al
-  JSON avisa de que, al analizar la importación, la app detectará el
-  posible duplicado y pedirá resolverlo: **Mover aquí** (lo correcto si se
-  ha mudado), Mantener ambas u Omitir el importado.
+  vigente ni generes las dos «por si acaso». Al analizar la importación,
+  la app detectará el posible duplicado y pedirá al usuario resolverlo:
+  **Mover aquí** (lo correcto si se ha mudado), Mantener ambas u
+  Omitir el importado.
 - **Exactos dentro del archivo**: nunca repitas la misma persona dos veces
-  en la misma función. Si la fuente la trae repetida, déjala una vez y
-  avísalo en el texto acompañante.
+  en la misma función. Si la fuente la trae repetida, déjala una vez.
 - Dos personas distintas con el mismo nombre: no las fusiones; déjalas con
-  su habitación y avisa de la homonimia en el texto acompañante, porque la
-  app puede pedir resolver un conflicto.
+  su habitación. La app puede pedir al usuario resolver un conflicto.
 
 ### 4.8 Nombres y textos
 - **Nombres de residente**: respeta la capitalización natural. Ej. `"María
@@ -406,8 +673,9 @@ Reglas al generar:
 ## 5. Ejemplos de transformación
 
 Todos los ejemplos son JSON válido y parseable tal cual. Fíjate en que cada
-uno lleva su `tipo`/`alcance` y en el modo recomendado que se dice fuera
-del JSON.
+uno lleva su `tipo`/`alcance`. Las notas de «modo recomendado» son para
+quien lee este documento: la respuesta de la IA al usuario es solo el
+bloque JSON (§7), y el modo lo elige él en el panel.
 
 ### Ejemplo 1 · Parche de una planta nueva completa (el caso típico)
 
@@ -529,8 +797,8 @@ UAD mañana Función 8: 310 Carmen Díaz MJS comedor, cacao, fácil, café, turm
 
 **Notas**: María y Antonio tienen copia de mañana y de tarde con nombre,
 habitación y datos idénticos e IDs distintos. A Antonio no se le indicó
-modalidad ni menús: se asumen `L,X,V`, café/basal/café/basal y se avisa en
-el texto acompañante. La 2ª planta no aparece en el parche y no se toca.
+modalidad ni menús: en este ejemplo se asumen `L,X,V` y
+café/basal/café/basal. La 2ª planta no aparece en el parche y no se toca.
 
 ### Ejemplo 2 · Parche de una sola zona
 
@@ -708,6 +976,54 @@ recomendado: «Reemplazar todo», avisando de que se pierde lo demás):
 }
 ```
 
+### Ejemplo 5 · Parche con una dieta personalizada
+
+**Entrada:** «Añade a la 3ª planta, UBA mañana Función 2: 301 Ana Ejemplo,
+dieta sin gluten en comida y cena, café en desayuno y merienda.»
+
+**Salida** (parche de zona; la definición de la dieta va en la raíz y la
+residente la referencia por su id en comida y cena; modo recomendado:
+«Añadir / actualizar sin borrar»):
+
+```json
+{
+  "tipo": "parche",
+  "version": 1,
+  "alcance": { "tipo": "zona", "planta": "3ª planta", "zona": "UBA" },
+  "tiposDietaPersonalizados": [
+    { "id": "dieta-sin-gluten", "nombre": "Sin gluten", "emoji": "🌾" }
+  ],
+  "zonas": [
+    {
+      "id": "zona-3-planta-uba",
+      "nombre": "UBA",
+      "planta": "3ª planta",
+      "funciones": [
+        {
+          "id": "funcion-3-planta-uba-funcion-2-manana",
+          "nombre": "Función 2",
+          "turno": "manana",
+          "residentes": [
+            {
+              "id": "residente-3-planta-uba-funcion-2-manana-ana-ejemplo-301",
+              "nombre": "Ana Ejemplo",
+              "habitacion": "301",
+              "modalidad": "L,X,V",
+              "prioridad": "normal",
+              "menuDesayuno": "cafe",
+              "menuComida": "dieta-sin-gluten",
+              "menuMerienda": "cafe",
+              "menuCena": "dieta-sin-gluten",
+              "diabetico": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
+```
+
 ---
 
 ## 6. Checklist antes de devolver el JSON
@@ -730,9 +1046,14 @@ Antes de entregar el JSON al usuario, verifica:
 - [ ] Todos los `turno` son `"manana"` o `"tarde"`.
 - [ ] Todos los `prioridad` son `"alta"`, `"media"` o `"normal"`.
 - [ ] Todos los `modalidad` son `"L,X,V"` o `"M,J,S"` (sin domingo).
-- [ ] `menuDesayuno` y `menuMerienda` solo usan `"cafe"`, `"cacao"` o
-      `"turmix"`; `menuComida` y `menuCena` solo `"turmix"`, `"facil"` o
-      `"basal"`, cada comida por separado.
+- [ ] `menuDesayuno` y `menuMerienda` solo usan `"cafe"`, `"cacao"`,
+      `"turmix"` o el id de una dieta personalizada definida en el archivo;
+      `menuComida` y `menuCena` solo `"turmix"`, `"facil"`, `"basal"` o ese
+      id, cada comida por separado.
+- [ ] Toda dieta personalizada referenciada tiene su definición
+      `{id, nombre, emoji}` en `tiposDietaPersonalizados` (id `dieta-<slug>`
+      o el exacto de la exportación del usuario), una sola vez por dieta, y
+      en un parche no van definiciones que nadie incluido use.
 - [ ] `diabetico` es `true` o `false` (sin comillas), nunca `"sí"`/`"no"`.
 - [ ] Cada persona tiene una sola grafía de nombre en todo el archivo;
       sus copias de mañana/tarde (y multi-función, solo si la fuente lo
@@ -741,44 +1062,27 @@ Antes de entregar el JSON al usuario, verifica:
       en su ubicación nueva, sin la vieja.
 - [ ] Los nombres están en su capitalización natural (no TODO MAYÚSCULAS)
       y sin mojibake (`á`, no `\u00e1`).
-- [ ] En el texto acompañante: modo de importación recomendado, conteos,
-      valores asumidos, dudas/preguntas y avisos de posibles conflictos de
-      duplicado (mudanzas, homónimos).
+- [ ] La respuesta es solo el bloque JSON, sin texto extra. Si quedaba
+      alguna duda imprescindible (planta/zona, alcance, nombre ilegible),
+      has preguntado antes en vez de generar.
 
 ---
 
 ## 7. Qué devolver al usuario
 
-Cuando entregues el JSON, incluye **fuera del JSON**:
+Devuelve **solo el JSON**, dentro de un bloque de código `json`, sin
+saludos, explicaciones ni texto antes o después. El usuario lo pega en
+**Gestión → Datos → Importar**, elige el modo (para un parche, la app
+propone «Añadir / actualizar sin borrar») y pulsa **Analizar**: ahí ve el
+resumen de lo que trae el archivo y los posibles duplicados antes de
+aplicar nada, así que no necesitas resumírselo tú.
 
-1. **El JSON completo**, en un bloque de código, listo para pegar en
-   **Gestión → Datos → Importar** (o guardar como `.json` y elegir el
-   archivo).
-2. **El modo de importación recomendado** según §1.1, en una frase clara:
-   p. ej. «Importa en modo **Añadir / actualizar sin borrar**: es un parche
-   de la 3ª planta y no toca la 2ª». Si es copia completa, avisa de que
-   «Reemplazar todo» borra los datos actuales.
-3. **Un resumen** con cuántas zonas, funciones y residentes has generado.
-4. **Valores asumidos** por defecto (modalidad, menús, prioridad, planta…)
-   y **dudas o información que falta**, para que la complete editando en la
-   app o te la confirme.
-5. **Avisos de duplicado**: quién se ha mudado de habitación/zona (la app
-   pedirá resolver el conflicto al analizar; lo correcto es «Mover aquí»),
-   homónimos y repetidos que hayas deduplicado.
-
-Ejemplo de respuesta:
-
-> Es un **parche de la 3ª planta** (2 zonas, 3 funciones, 5 residentes).
-> Impórtalo en **Gestión → Datos → Importar** en modo
-> **Añadir / actualizar sin borrar** y pulsa **Analizar** antes de aplicar;
-> tu 2ª planta no se toca.
->
-> **Valores asumidos**: a Antonio Ruiz, modalidad `L,X,V` y menús
-> café/basal/café/basal.
->
-> **Aviso**: María López venía también en la lista de la 2ª planta; en el
-> parche va solo en la 3ª, así que la app te pedirá resolver el duplicado:
-> elige **Mover aquí**.
+La única excepción: si falta información imprescindible o algo es ambiguo
+(qué planta o zona es, si la lista es todo o solo una parte, un nombre
+ilegible, una modalidad que no existe), **pregunta antes de generar** en
+vez de inventar. Los valores por defecto documentados en §4 (prioridad
+`normal`, menús café/basal/café/basal, `diabetico: false`) se aplican sin
+texto extra.
 
 ---
 
@@ -804,4 +1108,9 @@ Ejemplo de respuesta:
 | IDs aleatorios o `residente-001` en un parche | Reutilizar los de la exportación previa o slugs deterministas (§4.1) |
 | Dos grafías del mismo nombre entre mañana y tarde | Una sola grafía exacta en todas sus copias (§4.7) |
 | Incluir la ubicación vieja y la nueva de quien se mudó | Solo la nueva en el parche + aviso de conflicto en el texto (§4.7) |
-| Decir el modo de importación dentro del JSON | No existe ese campo: se recomienda fuera, en el texto acompañante (§7) |
+| Añadir un campo de modo de importación al JSON | No existe ese campo: el modo lo elige el usuario en el panel (§1.1, §7) |
+| Responder con explicaciones junto al JSON | Solo el bloque JSON; las dudas imprescindibles se preguntan antes (§7) |
+| Forzar «sin gluten» a `"basal"` | Crear la dieta personalizada `dieta-sin-gluten` con su definición (§3.4, §4.5) |
+| Poner `"menuComida": "Sin gluten"` (el nombre) | Poner el id: `"menuComida": "dieta-sin-gluten"` y definirla en la raíz |
+| Referenciar una dieta personalizada sin definirla | Incluir su `{id, nombre, emoji}` en `tiposDietaPersonalizados`; si no, entra como genérica «Dieta personalizada» 🍽️ |
+| Definir la misma dieta dos veces con ids distintos | Una sola definición reutilizada por todos los que la tengan |

@@ -633,6 +633,13 @@ label.btn-secundario{
   border:1.5px solid var(--gris);border-radius:16px;padding:16px;background:var(--verde-claro);
   color:var(--texto);font-weight:700;line-height:1.5;
 }
+.tarjeta-prompt-maestro{border:1.5px solid var(--verde);background:var(--verde-claro)}
+.tarjeta-prompt-maestro .panel-ayuda{color:var(--texto)}
+.tarjeta-prompt-maestro .opcion-importacion{background:var(--card)}
+.tarjeta-prompt-maestro .area{background:var(--card);margin-top:12px}
+.pasos-prompt{margin:0 0 14px;padding-left:22px;line-height:1.5;font-weight:700;color:var(--texto)}
+.pasos-prompt li{margin-bottom:4px;overflow-wrap:anywhere}
+.nota-privacidad-prompt{margin:12px 0 0;font-size:.85rem;line-height:1.45;color:var(--texto-suave);font-weight:700}
 
 /* ---------- Editor completo de residente ---------- */
 .editor-residente{padding:18px 14px 24px}
@@ -654,6 +661,44 @@ label.btn-secundario{
 .opcion-funcion input{width:20px;height:20px;flex:none;accent-color:var(--verde)}
 .opcion-funcion:has(input:checked){border-color:var(--verde);background:var(--verde-claro)}
 .sin-funciones{font-size:.9rem;color:var(--texto-suave);margin:0}
+
+/* ---------- Dietas personalizadas ---------- */
+.grupo-toggle.menu{flex-wrap:wrap}
+.grupo-toggle.menu button{flex:1 1 28%;min-width:0;overflow-wrap:anywhere}
+.grupo-toggle.menu button.btn-nueva-dieta{
+  border-style:dashed;color:var(--verde);background:var(--verde-claro);
+}
+.bloque-dieta-nueva{
+  border:1.5px dashed var(--verde);border-radius:16px;padding:14px;
+  margin:-4px 0 16px;background:var(--verde-claro);min-width:0;
+}
+.bloque-dieta-nueva h4{margin:0 0 10px;font-size:.98rem;font-weight:800;color:var(--verde)}
+.bloque-dieta-nueva .campo{margin-bottom:12px}
+.bloque-dieta-nueva .campo input{background:var(--card)}
+.rejilla-emojis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.rejilla-emojis button{
+  min-height:46px;border-radius:12px;border:1.5px solid var(--gris);
+  background:var(--card);font-size:1.35rem;line-height:1;padding:6px 0;
+}
+.rejilla-emojis button.activo{border-color:var(--verde);background:var(--verde);outline:2px solid var(--verde)}
+.fila-emoji-libre{display:flex;gap:8px;align-items:stretch}
+.fila-emoji-libre input{flex:0 0 84px;text-align:center;font-size:1.3rem}
+.fila-emoji-libre p{margin:0;align-self:center;font-size:.85rem;color:var(--texto-suave);font-weight:700;min-width:0}
+.lista-dietas-pers{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.dieta-pers-fila{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;
+  border:1.5px solid var(--gris);background:var(--fondo);min-width:0;
+}
+.dieta-pers-fila .icono{font-size:1.45rem;line-height:1;flex:none}
+.dieta-pers-fila .nombre{flex:1;min-width:0;font-weight:800;font-size:.98rem;overflow-wrap:break-word}
+.dieta-pers-fila .uso{display:block;font-size:.8rem;color:var(--texto-suave);font-weight:700}
+.dieta-pers-fila button{
+  flex:none;padding:10px 9px;border-radius:12px;border:1.5px solid var(--gris);
+  background:var(--card);font-weight:800;font-size:.82rem;color:var(--texto);
+}
+.dieta-pers-fila button.peligro{color:var(--rojo);border-color:var(--btn-peligro-borde);background:var(--btn-peligro-bg)}
+.resumen-menus .rm{max-width:100%;overflow-wrap:anywhere}
+.menu-grupo-titulo{overflow-wrap:anywhere;min-width:0}
 </style>
 </head>
 <body>
@@ -797,6 +842,18 @@ const OPCIONES_COMIDA = {
   basal:  { nombre: 'Basal',             icono: '🍽️' }
 };
 
+/* Constantes de dietas personalizadas: van aquí arriba porque cargarDB()
+   ya las necesita al migrar, antes de llegar al bloque de importación. */
+const CAMPOS_MENU_DIETA = ['menuDesayuno', 'menuComida', 'menuMerienda', 'menuCena'];
+const EMOJI_DIETA_DEFECTO = '🍽️';
+const NOMBRE_DIETA_GENERICA = 'Dieta personalizada';
+const MAX_NOMBRE_DIETA = 40;
+const EMOJIS_DIETA_PERSONALIZADA = [
+  '🍽️', '🥗', '🍲', '🥣', '🍎', '🍌', '🥑', '🥦',
+  '🍗', '🐟', '🥚', '🧀', '🍞', '🍚', '🍝', '🥤',
+  '☕', '🍫', '🚫', '🌾', '🥜', '🧂', '🍯', '🥛'
+];
+
 const TIPOS_MENU = {
   desayuno: { nombre: 'Desayuno', icono: '🥐', turno: 'manana', opciones: OPCIONES_DESAYUNO, campo: 'menuDesayuno' },
   comida:   { nombre: 'Comida',   icono: '🍽️', turno: 'manana', opciones: OPCIONES_COMIDA,   campo: 'menuComida' },
@@ -816,6 +873,7 @@ function dbPorDefecto() {
     zonas: [],
     registro: {},
     duplicadosAceptados: [],
+    tiposDietaPersonalizados: [],
     ui: {
       planta: 'todas', zona: 'todas', funcion: 'todas',
       orden: 'prioridad', hintVisto: false,
@@ -828,6 +886,11 @@ function dbPorDefecto() {
 }
 
 function migrarDB(d) {
+  /* Datos antiguos sin dietas personalizadas: campo nuevo vacío. Si algún
+     residente ya referencia una sin definición, se crea una genérica
+     renombrable en vez de dejar un tipo fantasma. */
+  d.tiposDietaPersonalizados = asegurarDefinicionesDieta(
+    d.zonas || [], normalizarTiposDietaPersonalizados(d.tiposDietaPersonalizados));
   (d.zonas || []).forEach(z => {
     if (!z.planta) z.planta = '2ª planta';
     (z.funciones || []).forEach(f => {
@@ -855,6 +918,8 @@ function cargarDB() {
         registro: d.registro && typeof d.registro === 'object' ? d.registro : {},
         duplicadosAceptados: Array.isArray(d.duplicadosAceptados)
           ? d.duplicadosAceptados.filter(x => typeof x === 'string') : [],
+        tiposDietaPersonalizados: Array.isArray(d.tiposDietaPersonalizados)
+          ? d.tiposDietaPersonalizados : [],
         ui: { ...base.ui, ...(d.ui || {}) }
       };
       if (!TIPOS_MENU[db.ui.menuComida]) db.ui.menuComida = 'desayuno';
@@ -1607,11 +1672,12 @@ function renderTabsMenu() {
 
 function renderResumenMenus(lista, tipo) {
   const t = TIPOS_MENU[tipo];
+  const opciones = opcionesMenuCompletas(t, lista, db.tiposDietaPersonalizados);
   const ambito = 'menu-' + tipo;
   const conteo = {};
   const servidos = {};
   const diabeticos = {};
-  Object.keys(t.opciones).forEach(k => { conteo[k] = 0; servidos[k] = 0; diabeticos[k] = 0; });
+  Object.keys(opciones).forEach(k => { conteo[k] = 0; servidos[k] = 0; diabeticos[k] = 0; });
   lista.forEach(r => {
     const est = estadoResidente(r.id, ambito);
     if (est.anulado) return;
@@ -1620,7 +1686,7 @@ function renderResumenMenus(lista, tipo) {
     if (r.diabetico) diabeticos[v] = (diabeticos[v] || 0) + 1;
     if (est.hecho) servidos[v] = (servidos[v] || 0) + 1;
   });
-  $('#resumenMenus').innerHTML = Object.entries(t.opciones)
+  $('#resumenMenus').innerHTML = Object.entries(opciones)
     .filter(([k]) => (conteo[k] || 0) > 0)
     .map(([k, o]) => {
     const total = conteo[k] || 0;
@@ -1666,8 +1732,9 @@ function renderMenus() {
     return;
   }
 
+  const opciones = opcionesMenuCompletas(t, lista, db.tiposDietaPersonalizados);
   const grupos = {};
-  Object.keys(t.opciones).forEach(k => grupos[k] = []);
+  Object.keys(opciones).forEach(k => grupos[k] = []);
   lista.forEach(r => {
     const v = r[t.campo] || Object.keys(t.opciones)[0];
     if (!grupos[v]) grupos[v] = [];
@@ -1675,7 +1742,7 @@ function renderMenus() {
   });
 
   let html = '';
-  Object.entries(t.opciones).forEach(([k, o]) => {
+  Object.entries(opciones).forEach(([k, o]) => {
     const g = grupos[k] || [];
     if (!g.length) return;
 
@@ -2002,6 +2069,201 @@ function normalizarClaveImportacion(texto) {
 function slugArchivo(texto) {
   return normalizarClaveImportacion(texto).replace(/\s+/g, '-') || 'datos';
 }
+/* ---------- Dietas personalizadas (tipos globales reutilizables) ----------
+   Cada tipo vive en db.tiposDietaPersonalizados: {id, nombre, emoji}.
+   El residente guarda el id (p. ej. "dieta-sin-gluten-x7k2") en su campo
+   de menú, igual que guarda "cafe" o "basal" para los preestablecidos.
+   Las constantes CAMPOS_MENU_DIETA etc. están junto a OPCIONES_DESAYUNO,
+   porque la migración al cargar ya las necesita. */
+
+function primerEmojiDieta(texto) {
+  const t = String(texto ?? '').trim();
+  if (!t) return EMOJI_DIETA_DEFECTO;
+  try {
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+      const seg = new Intl.Segmenter('es', { granularity: 'grapheme' });
+      const primero = seg.segment(t)[Symbol.iterator]().next().value;
+      if (primero && primero.segment) return primero.segment;
+    }
+  } catch (e) { /* sigue con el corte simple */ }
+  return Array.from(t)[0] || EMOJI_DIETA_DEFECTO;
+}
+function nombresDietasPreestablecidas() {
+  const nombres = [];
+  [OPCIONES_DESAYUNO, OPCIONES_COMIDA].forEach(opciones => {
+    Object.values(opciones || {}).forEach(o => nombres.push(o.nombre));
+  });
+  return nombres;
+}
+function normalizarTiposDietaPersonalizados(lista) {
+  if (!Array.isArray(lista)) return [];
+  const porId = new Set();
+  const porNombre = new Set();
+  const out = [];
+  lista.forEach(t => {
+    if (!t || typeof t !== 'object') return;
+    const id = String(t.id ?? '').trim();
+    const nombre = String(t.nombre ?? '').trim().slice(0, MAX_NOMBRE_DIETA);
+    if (!id || !nombre) return;
+    /* Un id que colisiona con una preestablecida ("basal", "cafe"…) no
+       puede ser una personalizada: ese valor ya significa otra cosa. */
+    if (OPCIONES_DESAYUNO[id] || OPCIONES_COMIDA[id]) return;
+    const claveNombre = normalizarClaveImportacion(nombre);
+    if (porId.has(id) || porNombre.has(claveNombre)) return;
+    porId.add(id);
+    porNombre.add(claveNombre);
+    out.push({ id, nombre, emoji: primerEmojiDieta(t.emoji) });
+  });
+  return out;
+}
+/* Devuelve {ok, nombre, existente} o {ok:false, error, existente?}.
+   Si el nombre ya es de una personalizada, existente la trae para
+   reutilizarla en vez de crear un duplicado. */
+function validarNombreDietaPersonalizada(nombre, tipos, excluirId) {
+  const limpio = String(nombre ?? '').trim().replace(/\s+/g, ' ');
+  if (!limpio) return { ok: false, error: 'Escribe un nombre para la dieta.' };
+  if (limpio.length > MAX_NOMBRE_DIETA) {
+    return { ok: false, error: 'El nombre es demasiado largo (máx. ' + MAX_NOMBRE_DIETA + ' caracteres).' };
+  }
+  const clave = normalizarClaveImportacion(limpio);
+  const preestablecida = nombresDietasPreestablecidas()
+    .find(n => normalizarClaveImportacion(n) === clave);
+  if (preestablecida) {
+    return { ok: false, error: '«' + preestablecida + '» ya es una dieta preestablecida; elige otro nombre.' };
+  }
+  const existente = normalizarTiposDietaPersonalizados(tipos)
+    .find(t => t.id !== excluirId && normalizarClaveImportacion(t.nombre) === clave);
+  if (existente) {
+    return { ok: false, existente, nombre: limpio,
+             error: 'Ya existe la dieta «' + existente.nombre + '»; se reutiliza esa.' };
+  }
+  return { ok: true, nombre: limpio };
+}
+function crearTipoDietaPersonalizado(tipos, nombre, emoji, generarId) {
+  const lista = normalizarTiposDietaPersonalizados(tipos);
+  const validacion = validarNombreDietaPersonalizada(nombre, lista);
+  if (!validacion.ok) return { tipos: lista, tipo: validacion.existente || null,
+                               reutilizada: !!validacion.existente, error: validacion.error };
+  const gen = generadorIdImportacion(generarId);
+  const base = 'dieta-' + (slugArchivo(validacion.nombre) || 'personalizada');
+  let id = base + '-' + String(gen()).replace(/[^a-z0-9]+/gi, '').slice(-6).toLowerCase();
+  while (lista.some(t => t.id === id)) id = base + '-' + String(gen()).slice(-6).toLowerCase();
+  const tipo = { id, nombre: validacion.nombre, emoji: primerEmojiDieta(emoji) };
+  return { tipos: [...lista, tipo], tipo, reutilizada: false, error: '' };
+}
+function editarTipoDietaPersonalizado(tipos, id, nombre, emoji) {
+  const lista = normalizarTiposDietaPersonalizados(tipos);
+  const actual = lista.find(t => t.id === id);
+  if (!actual) return { tipos: lista, tipo: null, error: 'Esa dieta ya no existe.' };
+  const validacion = validarNombreDietaPersonalizada(nombre, lista, id);
+  if (!validacion.ok) return { tipos: lista, tipo: null, error: validacion.error };
+  const tipo = { id, nombre: validacion.nombre, emoji: primerEmojiDieta(emoji) };
+  return { tipos: lista.map(t => t.id === id ? tipo : t), tipo, error: '' };
+}
+function usoTipoDietaPersonalizado(zonas, id) {
+  const personas = new Set();
+  let comidas = 0;
+  (zonas || []).forEach(z => (z.funciones || []).forEach(f =>
+    (f.residentes || []).forEach(r => {
+      let usa = false;
+      CAMPOS_MENU_DIETA.forEach(campo => {
+        if (r[campo] === id) { comidas++; usa = true; }
+      });
+      if (usa) personas.add(normalizarClaveImportacion(r.nombre) + '|' +
+                            normalizarClaveImportacion(r.habitacion));
+    })));
+  return { residentes: personas.size, comidas };
+}
+function eliminarTipoDietaPersonalizado(tipos, zonas, id) {
+  const lista = normalizarTiposDietaPersonalizados(tipos);
+  const actual = lista.find(t => t.id === id);
+  if (!actual) return { tipos: lista, error: 'Esa dieta ya no existe.' };
+  const uso = usoTipoDietaPersonalizado(zonas, id);
+  if (uso.comidas > 0) {
+    return { tipos: lista, uso,
+             error: 'No se puede borrar «' + actual.nombre + '»: la usan ' +
+               uso.residentes + (uso.residentes === 1 ? ' residente' : ' residentes') +
+               ' en ' + uso.comidas + (uso.comidas === 1 ? ' comida' : ' comidas') +
+               '. Cámbiales la dieta primero.' };
+  }
+  return { tipos: lista.filter(t => t.id !== id), uso, error: '' };
+}
+/* Opciones de un menú: preestablecidas + personalizadas + genéricas para
+   valores referenciados sin definición (nunca rompe Menús). */
+function opcionesMenuCompletas(tipoMenu, listaResidentes, tipos) {
+  const opciones = { ...(tipoMenu.opciones || {}) };
+  normalizarTiposDietaPersonalizados(tipos).forEach(t => {
+    if (!opciones[t.id]) opciones[t.id] = { nombre: t.nombre, icono: t.emoji };
+  });
+  (listaResidentes || []).forEach(r => {
+    const v = r[tipoMenu.campo];
+    if (v && !opciones[v]) {
+      opciones[v] = { nombre: NOMBRE_DIETA_GENERICA, icono: EMOJI_DIETA_DEFECTO };
+    }
+  });
+  return opciones;
+}
+function idsDietaReferenciados(zonas) {
+  /* Todo valor de menú que no sea una preestablecida es el id de una dieta
+     personalizada, lleve o no el prefijo "dieta-": si un archivo hecho a
+     mano define p. ej. "sin-gluten-x", su definición también debe viajar
+     en la exportación en vez de perderse por el camino. */
+  const preestablecidas = new Set([
+    ...Object.keys(OPCIONES_DESAYUNO), ...Object.keys(OPCIONES_COMIDA)]);
+  const ids = new Set();
+  (zonas || []).forEach(z => (z.funciones || []).forEach(f =>
+    (f.residentes || []).forEach(r => CAMPOS_MENU_DIETA.forEach(campo => {
+      const v = String(r[campo] ?? '').trim();
+      if (v && !preestablecidas.has(v)) ids.add(v);
+    }))));
+  return ids;
+}
+function tiposDietaUsadosEnZonas(zonas, tipos) {
+  const usados = idsDietaReferenciados(zonas);
+  return normalizarTiposDietaPersonalizados(tipos).filter(t => usados.has(t.id));
+}
+/* Crea definición genérica (renombrable) para cada id referenciado sin
+   definición, para que ningún residente quede con un tipo fantasma. */
+function asegurarDefinicionesDieta(zonas, tipos) {
+  const lista = normalizarTiposDietaPersonalizados(tipos);
+  const conocidos = new Set(lista.map(t => t.id));
+  idsDietaReferenciados(zonas).forEach(id => {
+    if (!conocidos.has(id)) {
+      lista.push({ id, nombre: NOMBRE_DIETA_GENERICA, emoji: EMOJI_DIETA_DEFECTO });
+      conocidos.add(id);
+    }
+  });
+  return lista;
+}
+/* Fusiona definiciones entrantes: primero por id, si no por nombre
+   normalizado. Devuelve también el mapa id entrante -> id final para
+   remapear los campos de menú de los residentes importados. */
+function fusionarTiposDietaPersonalizados(actuales, entrantes) {
+  const lista = normalizarTiposDietaPersonalizados(actuales);
+  const mapaIds = {};
+  /* Una a una, sin deduplicar antes: si el archivo define dos veces la
+     misma dieta con ids distintos, la segunda también debe quedar en el
+     mapa para remapear a sus residentes a la definición que se queda. */
+  (Array.isArray(entrantes) ? entrantes : []).forEach(cruda => {
+    const t = normalizarTiposDietaPersonalizados([cruda])[0];
+    if (!t) return;
+    const porId = lista.find(x => x.id === t.id);
+    if (porId) { mapaIds[t.id] = porId.id; return; }
+    const porNombre = lista.find(x =>
+      normalizarClaveImportacion(x.nombre) === normalizarClaveImportacion(t.nombre));
+    if (porNombre) { mapaIds[t.id] = porNombre.id; return; }
+    lista.push(t);
+    mapaIds[t.id] = t.id;
+  });
+  return { tipos: lista, mapaIds };
+}
+function remapearDietasEnZonas(zonas, mapaIds) {
+  (zonas || []).forEach(z => (z.funciones || []).forEach(f =>
+    (f.residentes || []).forEach(r => CAMPOS_MENU_DIETA.forEach(campo => {
+      if (mapaIds[r[campo]]) r[campo] = mapaIds[r[campo]];
+    }))));
+}
+
 function generadorIdImportacion(generarId) {
   if (typeof generarId === 'function') return generarId;
   if (typeof uid === 'function') return uid;
@@ -2027,11 +2289,16 @@ function construirExportacion(dbOrigen, seleccion) {
   const sel = seleccion || { tipo: 'todo' };
   const zonas = Array.isArray(dbOrigen.zonas) ? dbOrigen.zonas : [];
   if (sel.tipo === 'todo') {
+    const zonasClonadas = clonarJSON(zonas);
     return {
       tipo: 'completa', version: 1, alcance: { tipo: 'todo' },
-      zonas: clonarJSON(zonas),
+      zonas: zonasClonadas,
       registro: clonarJSON(dbOrigen.registro || {}),
       duplicadosAceptados: clonarJSON(dbOrigen.duplicadosAceptados || []),
+      /* Todas las definiciones, y genérica para cualquier referencia que
+         no la tuviera, para que ninguna viaje huérfana. */
+      tiposDietaPersonalizados: clonarJSON(asegurarDefinicionesDieta(
+        zonasClonadas, dbOrigen.tiposDietaPersonalizados)),
       ui: clonarJSON(dbOrigen.ui || {})
     };
   }
@@ -2058,7 +2325,15 @@ function construirExportacion(dbOrigen, seleccion) {
     throw new Error('Alcance de exportación no válido.');
   }
   if (sel.tipo !== 'funcion') filtradas = clonarJSON(filtradas);
-  return { tipo: 'parche', version: 1, alcance, zonas: filtradas };
+  /* El parche solo lleva las definiciones de dieta personalizada que usan
+     los residentes incluidos; sin ellas el destino no sabría su nombre.
+     Si alguna referencia no tenía definición, viaja una genérica. */
+  return {
+    tipo: 'parche', version: 1, alcance, zonas: filtradas,
+    tiposDietaPersonalizados: clonarJSON(asegurarDefinicionesDieta(
+      filtradas, tiposDietaUsadosEnZonas(
+        filtradas, dbOrigen.tiposDietaPersonalizados)))
+  };
 }
 
 function nombreArchivoExportacion(datos, fechaISO) {
@@ -2075,11 +2350,21 @@ function nombreArchivoExportacion(datos, fechaISO) {
   return 'aseo-menus-' + detalle + '-' + fechaISO + '.json';
 }
 
-function normalizarResidenteImportado(r) {
+function normalizarResidenteImportado(r, idsDietaDefinidos) {
   if (!r || typeof r !== 'object' || !String(r.nombre || '').trim()) {
     throw new Error('Hay un residente sin nombre en el archivo.');
   }
   const en = (v, validos, defecto) => validos.includes(v) ? v : defecto;
+  /* Una comida puede ser preestablecida o el id de una dieta personalizada
+     definida en el archivo (o con forma "dieta-…", aunque falte su
+     definición: al aplicar se crea una genérica renombrable). */
+  const enMenu = (v, validos, defecto) => {
+    if (validos.includes(v)) return v;
+    const id = String(v ?? '').trim();
+    if (id && ((idsDietaDefinidos && idsDietaDefinidos.has(id)) ||
+               /^dieta-[a-z0-9-]+$/i.test(id))) return id;
+    return defecto;
+  };
   return {
     ...clonarJSON(r),
     id: String(r.id ?? '').trim(),
@@ -2087,10 +2372,10 @@ function normalizarResidenteImportado(r) {
     habitacion: String(r.habitacion ?? '').trim(),
     modalidad: en(r.modalidad, ['L,X,V', 'M,J,S'], 'L,X,V'),
     prioridad: en(r.prioridad, ['alta', 'media', 'normal'], 'normal'),
-    menuDesayuno: en(r.menuDesayuno, ['cafe', 'cacao', 'turmix'], 'cafe'),
-    menuComida: en(r.menuComida, ['turmix', 'facil', 'basal'], 'basal'),
-    menuMerienda: en(r.menuMerienda, ['cafe', 'cacao', 'turmix'], 'cafe'),
-    menuCena: en(r.menuCena, ['turmix', 'facil', 'basal'], 'basal'),
+    menuDesayuno: enMenu(r.menuDesayuno, ['cafe', 'cacao', 'turmix'], 'cafe'),
+    menuComida: enMenu(r.menuComida, ['turmix', 'facil', 'basal'], 'basal'),
+    menuMerienda: enMenu(r.menuMerienda, ['cafe', 'cacao', 'turmix'], 'cafe'),
+    menuCena: enMenu(r.menuCena, ['turmix', 'facil', 'basal'], 'basal'),
     diabetico: r.diabetico === true
   };
 }
@@ -2105,6 +2390,29 @@ function normalizarDatosImportacion(datos) {
   if (datos.version != null && Number(datos.version) > 1) {
     throw new Error('Este archivo es de una versión más nueva de la app.');
   }
+  if (datos.tiposDietaPersonalizados != null &&
+      !Array.isArray(datos.tiposDietaPersonalizados)) {
+    throw new Error('"tiposDietaPersonalizados" debe ser un array.');
+  }
+  const tiposDietaPersonalizados =
+    normalizarTiposDietaPersonalizados(datos.tiposDietaPersonalizados);
+  /* Ids definidos en el archivo aunque su definición se deduplique (misma
+     dieta definida dos veces con ids distintos): el residente que la
+     referencia no debe perderla; abajo se remapea a la que se queda. */
+  const idsDietaDefinidos = new Set(tiposDietaPersonalizados.map(t => t.id));
+  const mapaDietasDuplicadas = {};
+  (Array.isArray(datos.tiposDietaPersonalizados)
+    ? datos.tiposDietaPersonalizados : []).forEach(cruda => {
+    const t = normalizarTiposDietaPersonalizados([cruda])[0];
+    if (!t) return;
+    idsDietaDefinidos.add(t.id);
+    if (!tiposDietaPersonalizados.some(x => x.id === t.id)) {
+      const misma = tiposDietaPersonalizados.find(x =>
+        normalizarClaveImportacion(x.nombre) ===
+        normalizarClaveImportacion(t.nombre));
+      if (misma) mapaDietasDuplicadas[t.id] = misma.id;
+    }
+  });
   const zonas = datos.zonas.map(z => {
     if (!z || typeof z !== 'object' || !String(z.nombre || '').trim()) {
       throw new Error('Hay una zona sin nombre en el archivo.');
@@ -2129,11 +2437,13 @@ function normalizarDatosImportacion(datos) {
           id: String(f.id ?? '').trim(),
           nombre: String(f.nombre).trim(),
           turno: f.turno === 'tarde' ? 'tarde' : 'manana',
-          residentes: (f.residentes || []).map(normalizarResidenteImportado)
+          residentes: (f.residentes || []).map(r =>
+            normalizarResidenteImportado(r, idsDietaDefinidos))
         };
       })
     };
   });
+  remapearDietasEnZonas(zonas, mapaDietasDuplicadas);
   return {
     tipo: datos.tipo || null,
     version: datos.version ?? null,
@@ -2144,7 +2454,8 @@ function normalizarDatosImportacion(datos) {
     ui: datos.ui && typeof datos.ui === 'object' && !Array.isArray(datos.ui)
       ? clonarJSON(datos.ui) : null,
     duplicadosAceptados: Array.isArray(datos.duplicadosAceptados)
-      ? datos.duplicadosAceptados.filter(x => typeof x === 'string') : null
+      ? datos.duplicadosAceptados.filter(x => typeof x === 'string') : null,
+    tiposDietaPersonalizados
   };
 }
 
@@ -2306,12 +2617,17 @@ function aplicarImportacion(dbActual, plan, decisiones, opciones) {
         });
       });
     });
+    resumen.tiposDietaAnadidos =
+      normalizarTiposDietaPersonalizados(datos.tiposDietaPersonalizados).length;
     return {
       db: {
         zonas,
         registro: datos.registro ? clonarJSON(datos.registro) : {},
         duplicadosAceptados: datos.duplicadosAceptados
           ? clonarJSON(datos.duplicadosAceptados) : [],
+        /* Reemplazar todo también sustituye los tipos de dieta. */
+        tiposDietaPersonalizados: asegurarDefinicionesDieta(
+          zonas, datos.tiposDietaPersonalizados),
         ui: { ...(opts.uiPorDefecto || {}), ...(datos.ui || {}) }
       },
       resumen
@@ -2322,8 +2638,19 @@ function aplicarImportacion(dbActual, plan, decisiones, opciones) {
     zonas: clonarJSON(dbActual.zonas || []),
     registro: clonarJSON(dbActual.registro || {}),
     duplicadosAceptados: clonarJSON(dbActual.duplicadosAceptados || []),
+    tiposDietaPersonalizados: clonarJSON(
+      normalizarTiposDietaPersonalizados(dbActual.tiposDietaPersonalizados)),
     ui: clonarJSON(dbActual.ui || {})
   };
+  /* Fusionar y reemplazar-secciones conservan los tipos existentes y
+     añaden los entrantes sin duplicar (por id o por nombre); los campos
+     de menú entrantes se remapean al id final. */
+  const fusionDietas = fusionarTiposDietaPersonalizados(
+    nuevaDb.tiposDietaPersonalizados, datos.tiposDietaPersonalizados);
+  resumen.tiposDietaAnadidos =
+    fusionDietas.tipos.length - nuevaDb.tiposDietaPersonalizados.length;
+  nuevaDb.tiposDietaPersonalizados = fusionDietas.tipos;
+  remapearDietasEnZonas(datos.zonas, fusionDietas.mapaIds);
   const dec = decisiones || {};
   const omitirEntrada = new Set();
   const moverPorEntrada = new Map();   /* claveEntrada -> [ocurrencias existentes] */
@@ -2464,6 +2791,8 @@ function aplicarImportacion(dbActual, plan, decisiones, opciones) {
     });
   });
 
+  nuevaDb.tiposDietaPersonalizados = asegurarDefinicionesDieta(
+    nuevaDb.zonas, nuevaDb.tiposDietaPersonalizados);
   return { db: nuevaDb, resumen };
 }
 
@@ -2520,6 +2849,8 @@ function aplicarResolucionDuplicados(dbActual, firma, accion) {
     zonas: clonarJSON(dbActual.zonas || []),
     registro: clonarJSON(dbActual.registro || {}),
     duplicadosAceptados: clonarJSON(dbActual.duplicadosAceptados || []),
+    tiposDietaPersonalizados: clonarJSON(
+      normalizarTiposDietaPersonalizados(dbActual.tiposDietaPersonalizados)),
     ui: clonarJSON(dbActual.ui || {})
   };
   const grupo = escanearDuplicadosActuales(nuevaDb, true).find(g => g.firma === firma);
@@ -2575,6 +2906,199 @@ function aplicarResolucionDuplicados(dbActual, firma, accion) {
   }
   return { db: nuevaDb, resumen };
 }
+/* ---------- Prompt maestro para crear una importación con una IA ----------
+   Texto autocontenido que el usuario copia y pega en la IA que prefiera,
+   junto a sus listas/fichas. Se genera desde las constantes reales de la
+   app (opciones de menú) para que no se desincronice. La estructura
+   actual opcional lleva solo plantas, zonas, funciones y dietas
+   personalizadas: nunca nombres de residentes. */
+function estructuraActualParaPrompt(dbOrigen) {
+  const zonas = Array.isArray(dbOrigen && dbOrigen.zonas) ? dbOrigen.zonas : [];
+  const lineas = [];
+  if (!zonas.length) {
+    lineas.push('- (Todavía no hay plantas, zonas ni funciones guardadas.)');
+  } else {
+    zonas.forEach(z => {
+      const funciones = (z.funciones || []).map(f =>
+        '"' + f.nombre + '" (' + (f.turno === 'tarde' ? 'tarde' : 'manana') + ')');
+      lineas.push('- Planta "' + (z.planta || '2ª planta') + '" · Zona "' +
+        z.nombre + '" · Funciones: ' +
+        (funciones.length ? funciones.join(', ') : '(ninguna todavía)'));
+    });
+  }
+  const dietas = normalizarTiposDietaPersonalizados(
+    dbOrigen && dbOrigen.tiposDietaPersonalizados);
+  lineas.push('');
+  lineas.push('Dietas personalizadas ya creadas en mi app:');
+  if (!dietas.length) {
+    lineas.push('- (Ninguna todavía.)');
+  } else {
+    dietas.forEach(t => lineas.push('- ' + JSON.stringify(t)));
+  }
+  return lineas.join('\n');
+}
+
+function construirPromptMaestro(dbOrigen, incluirEstructura) {
+  const opciones = (obj) => Object.entries(obj)
+    .map(([valor, o]) => '"' + valor + '" (' + o.icono + ' ' + o.nombre + ')')
+    .join(', ');
+  const ejemplo = {
+    tipo: 'parche', version: 1,
+    alcance: { tipo: 'zona', planta: '3ª planta', zona: 'UBA' },
+    tiposDietaPersonalizados: [
+      { id: 'dieta-sin-gluten', nombre: 'Sin gluten', emoji: '🌾' }
+    ],
+    zonas: [{
+      id: 'zona-3-planta-uba', nombre: 'UBA', planta: '3ª planta',
+      funciones: [{
+        id: 'funcion-3-planta-uba-funcion-2-manana',
+        nombre: 'Función 2', turno: 'manana',
+        residentes: [{
+          id: 'residente-3-planta-uba-funcion-2-manana-ana-ejemplo-301',
+          nombre: 'Ana Ejemplo', habitacion: '301',
+          modalidad: 'L,X,V', prioridad: 'normal',
+          menuDesayuno: 'cafe', menuComida: 'dieta-sin-gluten',
+          menuMerienda: 'cafe', menuCena: 'dieta-sin-gluten',
+          diabetico: false
+        }]
+      }]
+    }]
+  };
+  let prompt = [
+    'Eres mi ayudante para crear un archivo de importación JSON para la app',
+    '«Aseo y Menús» (Aseos-v2). Te adjuntaré listas o fichas informales de',
+    'residentes (texto, fotos o documentos). Tu tarea es convertirlas en UN',
+    'único JSON válido que yo pegaré en Gestión → Datos → Importar.',
+    '',
+    '## Cómo debes responder',
+    '',
+    '- Responde SOLO con el JSON, dentro de un bloque de código json.',
+    '  Sin saludos, sin explicaciones y sin texto antes o después.',
+    '- Si falta información imprescindible o algo es ambiguo (qué planta o',
+    '  zona es, si la lista es todo o solo una parte, un nombre ilegible),',
+    '  PREGÚNTAME antes de generar nada. No inventes datos.',
+    '- Nombres, habitaciones y textos, tal cual vengan en mis listas, con',
+    '  su capitalización natural. Lo tachado se ignora. Lo que no se lea,',
+    '  se pregunta: no se adivina.',
+    '',
+    '## Parche o copia completa',
+    '',
+    '- Por defecto genera un PARCHE: incluye solo la planta, zona o función',
+    '  de mis listas, para no tocar lo que ya tengo guardado. Al importarlo',
+    '  elegiré «Añadir / actualizar sin borrar».',
+    '- Solo genera una copia completa si te pido expresamente restaurar o',
+    '  sustituir todos mis datos.',
+    '- Alcance exacto del parche (usa estos campos, ni más ni menos):',
+    '  planta: {"tipo":"planta","planta":"3ª planta"} y en "zonas" solo las',
+    '    zonas de esa planta, con todas sus funciones.',
+    '  zona: {"tipo":"zona","planta":"3ª planta","zona":"UCC"} y en "zonas"',
+    '    una sola zona, con todas sus funciones.',
+    '  funcion: {"tipo":"funcion","planta":"3ª planta","zona":"UCC",',
+    '    "funcion":"Función 1","turno":"manana"} y en "zonas" una sola zona',
+    '    con una sola función dentro.',
+    '- Copia completa: "tipo":"completa", "alcance":{"tipo":"todo"}.',
+    '- Un parche nunca lleva "registro", "ui" ni "duplicadosAceptados".',
+    '  No los inventes en ningún caso.',
+    '',
+    '## Esquema exacto',
+    '',
+    'Raíz: {"tipo":"parche"|"completa", "version":1, "alcance":{...},',
+    '       "zonas":[...], "tiposDietaPersonalizados":[...] (solo si se usa',
+    '       alguna dieta personalizada)}',
+    'Zona: {"id", "nombre" (unidad, ej. "UCC"/"UAD"/"UBA"),',
+    '       "planta" (ej. "2ª planta"), "funciones":[...]}',
+    'Función: {"id", "nombre", "turno":"manana"|"tarde", "residentes":[...]}',
+    'Residente: {"id", "nombre", "habitacion" (string, "" si no se sabe),',
+    '       "modalidad", "prioridad", "menuDesayuno", "menuComida",',
+    '       "menuMerienda", "menuCena", "diabetico":true|false}',
+    '',
+    'Valores válidos (exactos, sin tildes ni mayúsculas):',
+    '- turno: "manana" (mañanas) o "tarde" (tardes/acostadas).',
+    '- modalidad (ducha, solo turno de mañana): "L,X,V" (lunes, miércoles',
+    '  y viernes) o "M,J,S" (martes, jueves y sábado). El domingo nunca',
+    '  cuenta: ignóralo aunque la lista lo mencione. En tarde pon "L,X,V".',
+    '- prioridad: "alta" (prioritario), "media" (comedor) o "normal".',
+    '  Sin indicación: "normal".',
+    '- menuDesayuno y menuMerienda: ' + opciones(OPCIONES_DESAYUNO) + ',',
+    '  o el id de una dieta personalizada definida en el archivo.',
+    '- menuComida y menuCena: ' + opciones(OPCIONES_COMIDA) + ',',
+    '  o el id de una dieta personalizada definida en el archivo.',
+    '  Cada comida es independiente: no copies una a la otra si la lista',
+    '  solo habla de una.',
+    '- diabetico: true si la lista dice diabético/a o dieta diabética;',
+    '  si no, false. Es un booleano, sin comillas.',
+    '- Sin menús indicados, usa por defecto menuDesayuno "cafe",',
+    '  menuComida "basal", menuMerienda "cafe", menuCena "basal".',
+    '',
+    '## Dietas personalizadas',
+    '',
+    '- Si una dieta de la lista no es ninguna preestablecida («sin gluten»,',
+    '  «astringente», «sin sal»…), NO la fuerces a "basal" ni a otra',
+    '  preestablecida, y no pongas su nombre como valor de menú.',
+    '- Crea su definición una sola vez en la raíz, en',
+    '  "tiposDietaPersonalizados": {"id":"dieta-<slug-del-nombre>",',
+    '  "nombre":"<nombre tal cual>", "emoji":"<un emoji acorde, o 🍽️>"}.',
+    '  Nombre máximo 40 caracteres y distinto de las preestablecidas.',
+    '- En cada comida que la lleve, el campo de menú vale ese id exacto,',
+    '  p. ej. "menuComida":"dieta-sin-gluten".',
+    '- Toda dieta personalizada referenciada debe venir definida en el',
+    '  mismo archivo; en un parche, solo las definiciones que usen los',
+    '  residentes incluidos, ni una más ni una menos.',
+    '- Si abajo te doy mi estructura actual y la dieta ya existe ahí,',
+    '  reutiliza su id, nombre y emoji exactos y no la redefinas con otro id.',
+    '',
+    '## IDs y duplicados',
+    '',
+    '- IDs únicos en todo el archivo y deterministas por slug (minúsculas,',
+    '  sin acentos, guiones): zona-<planta>-<zona>,',
+    '  funcion-<planta>-<zona>-<funcion>-<turno>,',
+    '  residente-<planta>-<zona>-<funcion>-<turno>-<nombre>-<habitacion>.',
+    '  Nada de IDs aleatorios ni "residente-001".',
+    '- Una copia del residente por función: si está en mañana y en tarde,',
+    '  va en las dos funciones con nombre, habitación y datos EXACTAMENTE',
+    '  iguales (misma grafía) e IDs distintos.',
+    '- Nunca repitas a la misma persona dos veces en la misma función, ni',
+    '  la pongas en dos funciones del mismo turno salvo que la lista lo',
+    '  diga expresamente.',
+    '- Si alguien se ha mudado de habitación o zona, incluye solo su',
+    '  ubicación nueva, nunca la vieja «por si acaso».',
+    '- Dos personas con el mismo nombre no se fusionan: cada una con su',
+    '  habitación.',
+    '',
+    '## Ejemplo mínimo válido (parche con dieta personalizada)',
+    '',
+    '```json',
+    JSON.stringify(ejemplo, null, 2),
+    '```',
+    '',
+    '## Checklist antes de responder (verifícala en silencio)',
+    '',
+    '- [ ] Solo el bloque json, sin texto extra; JSON parseable, sin',
+    '      comentarios ni comas finales.',
+    '- [ ] "tipo", "version":1, "alcance" exacto y "zonas" array; el parche',
+    '      incluye solo su alcance y no lleva registro/ui/duplicados.',
+    '- [ ] Planta, zona y función correctas, sin asumir "2ª planta" para',
+    '      una planta nueva.',
+    '- [ ] Todos los enums válidos; modalidad sin domingo; "habitacion"',
+    '      como string; "diabetico" booleano.',
+    '- [ ] IDs únicos y deterministas; una sola grafía por persona;',
+    '      nadie repetido en la misma función.',
+    '- [ ] Cada dieta personalizada referenciada está definida una sola',
+    '      vez en "tiposDietaPersonalizados" y no sobra ninguna definición.',
+    '',
+    'Cuando te pase las listas, genera el JSON siguiendo todo lo anterior.'
+  ].join('\n');
+  if (incluirEstructura) {
+    prompt += '\n\n## Mi estructura actual (sin residentes)\n\n' +
+      'Esto es lo que ya tengo guardado en la app, solo estructura: no ' +
+      'incluye ningún residente. Reutiliza estos nombres de planta, zona ' +
+      'y función tal cual cuando la lista se refiera a ellos, y los ids ' +
+      'de dieta exactos, para no duplicar nada. Si la lista trae una ' +
+      'planta, zona, función o dieta nueva, créala siguiendo las reglas.\n\n' +
+      estructuraActualParaPrompt(dbOrigen);
+  }
+  return prompt;
+}
 /* IMPORT_EXPORT_FIN */
 
 /* ---------- Panel de datos: importar / exportar / duplicados ---------- */
@@ -2584,6 +3108,8 @@ const panelDatos = {
   expMensaje: '', expMensajeTipo: '',
   impTexto: '', impModo: 'todo', impTipoDetectado: null,
   impPlan: null, impMensaje: '', impMensajeTipo: '', impResultado: '',
+  promptIncluirEstructura: true, promptVisible: false,
+  promptMensaje: '', promptMensajeTipo: '',
   dupMensaje: '', dupMensajeTipo: ''
 };
 
@@ -2609,6 +3135,9 @@ function textoResumenImportacion(resumen, modo) {
     ' · Funciones añadidas: ' + resumen.funcionesAnadidas;
   if (resumen.funcionesReemplazadas) {
     txt += ' · Funciones reemplazadas: ' + resumen.funcionesReemplazadas;
+  }
+  if (resumen.tiposDietaAnadidos) {
+    txt += ' · Dietas personalizadas añadidas: ' + resumen.tiposDietaAnadidos;
   }
   txt += ' · Residentes añadidos: ' + resumen.residentesAnadidos +
     ' · Actualizados: ' + resumen.residentesActualizados +
@@ -2711,7 +3240,10 @@ function htmlSeccionExportarPanel() {
           ${esc(f.nombre)} · ${f.turno === 'tarde' ? 'Tardes' : 'Mañanas'}</option>`).join('')}
       </select>
     </label>
-    ${datos ? `<div class="resumen-importacion">Incluye ${esc(textoConteos(conteos))}.
+    ${datos ? `<div class="resumen-importacion">Incluye ${esc(textoConteos(conteos))}${datos.tiposDietaPersonalizados && datos.tiposDietaPersonalizados.length
+        ? ' y ' + datos.tiposDietaPersonalizados.length +
+          (datos.tiposDietaPersonalizados.length === 1
+            ? ' dieta personalizada' : ' dietas personalizadas') : ''}.
       ${parcial ? 'Parche sin registro del día ni ajustes.'
                 : 'Copia completa con registro del día y ajustes.'}</div>`
       : `<p class="imp-msg err">${esc(error)}</p>`}
@@ -2788,7 +3320,35 @@ function htmlSeccionImportarPanel() {
       </div>
     </div>`;
   }
+  const promptTexto = construirPromptMaestro(db, panelDatos.promptIncluirEstructura);
   return `
+  <section class="bloque panel-seccion tarjeta-prompt-maestro">
+    <h3>🤖 Crear importación con una IA</h3>
+    <ol class="pasos-prompt">
+      <li>Copia el prompt maestro.</li>
+      <li>Pégalo en la IA que prefieras, junto a tus listas o fichas.</li>
+      <li>Pega aquí abajo el JSON que te devuelva y pulsa «Analizar».</li>
+    </ol>
+    <label class="opcion-importacion">
+      <input type="checkbox" id="promptEstructura"
+        ${panelDatos.promptIncluirEstructura ? 'checked' : ''}>
+      <span>Incluir mi estructura actual
+        <small>Solo plantas, zonas, funciones y dietas personalizadas ya
+        creadas, para que la IA reutilice los nombres e ids exactos.
+        No incluye ningún residente.</small></span>
+    </label>
+    <div class="panel-acciones">
+      <div class="fila-botones">
+        <button class="btn-primario" id="promptCopiar">📋 Copiar prompt maestro</button>
+        <button class="btn-secundario" id="promptVer">${panelDatos.promptVisible ? 'Ocultar prompt' : 'Ver prompt'}</button>
+      </div>
+    </div>
+    <p class="imp-msg ${esc(panelDatos.promptMensajeTipo)}" id="promptMsg">${esc(panelDatos.promptMensaje)}</p>
+    ${panelDatos.promptVisible
+      ? `<textarea class="area" id="promptTxt" rows="14" readonly>${esc(promptTexto)}</textarea>` : ''}
+    <p class="nota-privacidad-prompt">El prompt no lleva residentes; las
+      listas que adjuntes a tu IA son cosa tuya.</p>
+  </section>
   <section class="bloque panel-seccion">
     <h3>⬆️ Importar</h3>
     <p class="panel-ayuda">Elige un archivo .json, pégalo desde el portapapeles o
@@ -2986,6 +3546,42 @@ function montarPanelDatos(cont) {
   }
 
   /* --- Importar --- */
+  const chkPrompt = cont.querySelector('#promptEstructura');
+  if (chkPrompt) {
+    chkPrompt.addEventListener('change', () => {
+      panelDatos.promptIncluirEstructura = chkPrompt.checked;
+      panelDatos.promptMensaje = '';
+      renderPanelDatos();
+    });
+    cont.querySelector('#promptVer').addEventListener('click', () => {
+      panelDatos.promptVisible = !panelDatos.promptVisible;
+      renderPanelDatos();
+    });
+    cont.querySelector('#promptCopiar').addEventListener('click', async () => {
+      const texto = construirPromptMaestro(db, panelDatos.promptIncluirEstructura);
+      let copiado = false;
+      try {
+        await navigator.clipboard.writeText(texto);
+        copiado = true;
+      } catch (err) {
+        /* Sin portapapeles: se despliega el texto para copiarlo a mano. */
+        panelDatos.promptVisible = true;
+        panelDatos.promptMensaje =
+          'No se pudo copiar automáticamente. Mantén pulsado el texto de abajo y cópialo manualmente.';
+        panelDatos.promptMensajeTipo = 'err';
+        renderPanelDatos();
+        const ta = document.querySelector('#promptTxt');
+        if (ta) { ta.focus(); ta.select(); }
+        return;
+      }
+      if (copiado) {
+        panelDatos.promptMensaje =
+          '✅ Prompt maestro copiado. Pégalo en tu IA junto a tus listas.';
+        panelDatos.promptMensajeTipo = 'ok';
+        renderPanelDatos();
+      }
+    });
+  }
   const taImp = cont.querySelector('#impTxt');
   if (taImp) {
     taImp.addEventListener('input', () => {
@@ -3283,12 +3879,22 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
   let habitacion = base.habitacion || '';
   let modalidad = base.modalidad || 'L,X,V';
   let prioridad = base.prioridad || 'normal';
-  /* Alimentación separada: cada comida tiene su propio selector. */
-  let menuDesayuno = base.menuDesayuno || 'cafe';
-  let menuComida = base.menuComida || 'basal';
-  let menuMerienda = base.menuMerienda || 'cafe';
-  let menuCena = base.menuCena || 'basal';
+  /* Alimentación separada: cada comida tiene su propio selector. El valor
+     puede ser una opción preestablecida o el id de una dieta personalizada. */
+  const menus = {
+    menuDesayuno: base.menuDesayuno || 'cafe',
+    menuComida: base.menuComida || 'basal',
+    menuMerienda: base.menuMerienda || 'cafe',
+    menuCena: base.menuCena || 'basal'
+  };
   let diabetico = base.diabetico === true;
+  /* Formulario en línea de dieta personalizada: crear para una comida o
+     editar una existente. Nada de pop-ups sueltos. */
+  let formDieta = null; /* {modo:'crear', campo} | {modo:'editar', id} */
+  let formDietaNombre = '';
+  let formDietaEmoji = EMOJI_DIETA_DEFECTO;
+  let mensajeDieta = '';
+  let mensajeDietaTipo = '';
   /* Una persona puede estar en varias funciones del mismo turno
      (p. ej. dos listas de acostadas): se marcan todas las que tenga. */
   const funcionesSeleccionadas = new Set(
@@ -3307,10 +3913,75 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
         <span>${esc(f.nombre)}</span>
       </label>`).join('');
   }
-  function btns(actual, opciones, grupoNombre) {
-    return Object.entries(opciones).map(([k, o]) =>
-      `<button type="button" data-grupo="${grupoNombre}" data-val="${k}" class="${actual === k ? 'activo' : ''}">${o.icono ? o.icono + ' ' : ''}${esc(o.nombre || o)}</button>`
-    ).join('');
+  function btnsMenu(campo, opcionesPreestablecidas) {
+    const actual = menus[campo];
+    const boton = (valor, icono, nombre) =>
+      `<button type="button" data-grupo="${campo}" data-val="${esc(valor)}" class="${actual === valor ? 'activo' : ''}">${icono ? esc(icono) + ' ' : ''}${esc(nombre)}</button>`;
+    let html = Object.entries(opcionesPreestablecidas)
+      .map(([k, o]) => boton(k, o.icono, o.nombre)).join('');
+    html += normalizarTiposDietaPersonalizados(db.tiposDietaPersonalizados)
+      .map(t => boton(t.id, t.emoji, t.nombre)).join('');
+    /* Valor referenciado sin definición: se muestra genérico, no se pierde. */
+    if (actual && !opcionesPreestablecidas[actual] &&
+        !normalizarTiposDietaPersonalizados(db.tiposDietaPersonalizados)
+          .some(t => t.id === actual)) {
+      html += boton(actual, EMOJI_DIETA_DEFECTO, NOMBRE_DIETA_GENERICA);
+    }
+    html += `<button type="button" class="btn-nueva-dieta" data-nueva-dieta="${campo}">＋ Nueva dieta personalizada…</button>`;
+    return html;
+  }
+  function htmlFormDieta() {
+    if (!formDieta) return '';
+    const creando = formDieta.modo === 'crear';
+    const nombreComida = creando
+      ? { menuDesayuno: 'el desayuno', menuComida: 'la comida',
+          menuMerienda: 'la merienda', menuCena: 'la cena' }[formDieta.campo]
+      : '';
+    return `<div class="bloque-dieta-nueva" id="formDieta">
+      <h4>${creando ? '＋ Nueva dieta personalizada' : '✏️ Editar dieta personalizada'}</h4>
+      ${creando ? `<p class="editor-ayuda">Se guardará para todos los residentes y quedará elegida en ${nombreComida} de esta ficha.</p>` : ''}
+      <label class="campo"><span>Nombre de la dieta</span>
+        <input id="dNombre" type="text" autocomplete="off" maxlength="${MAX_NOMBRE_DIETA}"
+               placeholder="Ej. Sin gluten, Astringente, Sin sal…" value="${esc(formDietaNombre)}">
+      </label>
+      <div class="campo"><span>Icono</span>
+        <div class="rejilla-emojis">
+          ${EMOJIS_DIETA_PERSONALIZADA.map(e =>
+            `<button type="button" data-emoji-dieta="${e}" class="${formDietaEmoji === e ? 'activo' : ''}" aria-label="Icono ${e}">${e}</button>`).join('')}
+        </div>
+        <div class="fila-emoji-libre">
+          <input id="dEmojiLibre" type="text" autocomplete="off" maxlength="8"
+                 value="${esc(formDietaEmoji)}" aria-label="Otro emoji">
+          <p>O pega o escribe aquí cualquier otro emoji con tu teclado.</p>
+        </div>
+      </div>
+      <p class="imp-msg err" id="dError">${mensajeDietaTipo === 'err' ? esc(mensajeDieta) : ''}</p>
+      <div class="modal-botones">
+        <button type="button" class="btn-secundario" id="dCancelarDieta">Cancelar</button>
+        <button type="button" class="btn-primario" id="dGuardarDieta">${creando ? 'Crear y elegir' : 'Guardar dieta'}</button>
+      </div>
+    </div>`;
+  }
+  function htmlGestionDietas() {
+    const tipos = normalizarTiposDietaPersonalizados(db.tiposDietaPersonalizados);
+    if (!tipos.length) {
+      return `<p class="editor-ayuda">Aún no hay ninguna. Crea una con
+        «＋ Nueva dieta personalizada…» en cualquier comida y quedará
+        disponible para todos los residentes.</p>`;
+    }
+    return `<div class="lista-dietas-pers">${tipos.map(t => {
+      const uso = usoTipoDietaPersonalizado(db.zonas, t.id);
+      const textoUso = uso.comidas
+        ? 'La usan ' + uso.residentes + (uso.residentes === 1 ? ' residente' : ' residentes') +
+          ' en ' + uso.comidas + (uso.comidas === 1 ? ' comida' : ' comidas')
+        : 'Sin usar todavía';
+      return `<div class="dieta-pers-fila">
+        <span class="icono">${esc(t.emoji)}</span>
+        <span class="nombre">${esc(t.nombre)}<span class="uso">${esc(textoUso)}</span></span>
+        <button type="button" data-editar-dieta="${esc(t.id)}">Editar</button>
+        <button type="button" class="peligro" data-borrar-dieta="${esc(t.id)}">Borrar</button>
+      </div>`;
+    }).join('')}</div>`;
   }
 
   function renderEditor() {
@@ -3365,24 +4036,35 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
       <section class="bloque editor-seccion">
         <h3>🍽️ Alimentación</h3>
         <div class="campo"><span>🥐 Desayuno</span>
-          <div class="grupo-toggle menu">${btns(menuDesayuno, OPCIONES_DESAYUNO, 'menuDesayuno')}</div>
+          <div class="grupo-toggle menu">${btnsMenu('menuDesayuno', OPCIONES_DESAYUNO)}</div>
         </div>
+        ${formDieta && formDieta.modo === 'crear' && formDieta.campo === 'menuDesayuno' ? htmlFormDieta() : ''}
         <div class="campo"><span>🍽️ Comida</span>
-          <div class="grupo-toggle menu">${btns(menuComida, OPCIONES_COMIDA, 'menuComida')}</div>
+          <div class="grupo-toggle menu">${btnsMenu('menuComida', OPCIONES_COMIDA)}</div>
         </div>
+        ${formDieta && formDieta.modo === 'crear' && formDieta.campo === 'menuComida' ? htmlFormDieta() : ''}
         <div class="campo"><span>🍪 Merienda</span>
-          <div class="grupo-toggle menu">${btns(menuMerienda, OPCIONES_DESAYUNO, 'menuMerienda')}</div>
+          <div class="grupo-toggle menu">${btnsMenu('menuMerienda', OPCIONES_DESAYUNO)}</div>
         </div>
+        ${formDieta && formDieta.modo === 'crear' && formDieta.campo === 'menuMerienda' ? htmlFormDieta() : ''}
         <div class="campo"><span>🍲 Cena</span>
-          <div class="grupo-toggle menu">${btns(menuCena, OPCIONES_COMIDA, 'menuCena')}</div>
+          <div class="grupo-toggle menu">${btnsMenu('menuCena', OPCIONES_COMIDA)}</div>
         </div>
+        ${formDieta && formDieta.modo === 'crear' && formDieta.campo === 'menuCena' ? htmlFormDieta() : ''}
         <div class="campo"><span>🩸 Diabético</span>
           <div class="grupo-toggle">
             <button type="button" data-grupo="diabetico" data-val="si" class="${diabetico ? 'activo' : ''}">Sí</button>
             <button type="button" data-grupo="diabetico" data-val="no" class="${!diabetico ? 'activo' : ''}">No</button>
           </div>
         </div>
-        <p class="editor-ayuda">Cada comida se elige por separado.</p>
+        <p class="editor-ayuda">Cada comida se elige por separado. Las dietas
+          personalizadas se crean una vez y sirven para todos los residentes.</p>
+        <div class="campo"><span>✏️ Dietas personalizadas</span>
+          ${htmlGestionDietas()}
+        </div>
+        ${formDieta && formDieta.modo === 'editar' ? htmlFormDieta() : ''}
+        ${mensajeDieta && !formDieta
+          ? `<p class="imp-msg ${esc(mensajeDietaTipo)}">${esc(mensajeDieta)}</p>` : ''}
       </section>
 
       <p class="imp-msg err" id="eError"></p>
@@ -3411,15 +4093,157 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
         const g = b.dataset.grupo;
         if (g === 'modalidad') modalidad = b.dataset.val;
         else if (g === 'prioridad') prioridad = b.dataset.val;
-        else if (g === 'menuDesayuno') menuDesayuno = b.dataset.val;
-        else if (g === 'menuComida') menuComida = b.dataset.val;
-        else if (g === 'menuMerienda') menuMerienda = b.dataset.val;
-        else if (g === 'menuCena') menuCena = b.dataset.val;
+        else if (Object.prototype.hasOwnProperty.call(menus, g)) menus[g] = b.dataset.val;
         else if (g === 'diabetico') diabetico = b.dataset.val === 'si';
         cont.querySelectorAll(`button[data-grupo="${g}"]`)
           .forEach(x => x.classList.toggle('activo', x === b));
       });
     });
+    /* --- Dietas personalizadas: crear / editar / borrar en línea --- */
+    const sincronizarDatosEditor = () => {
+      const eNombre = cont.querySelector('#eNombre');
+      const eHab = cont.querySelector('#eHab');
+      if (eNombre) nombre = eNombre.value;
+      if (eHab) habitacion = eHab.value;
+      sincronizarFunciones();
+    };
+    const enfocarFormDieta = () => {
+      const bloque = cont.querySelector('#formDieta');
+      if (bloque) bloque.scrollIntoView({ block: 'center' });
+      const input = cont.querySelector('#dNombre');
+      if (input) input.focus();
+    };
+    cont.querySelectorAll('button[data-nueva-dieta]').forEach(b => {
+      b.addEventListener('click', () => {
+        sincronizarDatosEditor();
+        formDieta = { modo: 'crear', campo: b.dataset.nuevaDieta };
+        formDietaNombre = '';
+        formDietaEmoji = EMOJI_DIETA_DEFECTO;
+        mensajeDieta = ''; mensajeDietaTipo = '';
+        renderEditor();
+        enfocarFormDieta();
+      });
+    });
+    cont.querySelectorAll('button[data-editar-dieta]').forEach(b => {
+      b.addEventListener('click', () => {
+        const tipo = normalizarTiposDietaPersonalizados(db.tiposDietaPersonalizados)
+          .find(t => t.id === b.dataset.editarDieta);
+        if (!tipo) return;
+        sincronizarDatosEditor();
+        formDieta = { modo: 'editar', id: tipo.id };
+        formDietaNombre = tipo.nombre;
+        formDietaEmoji = tipo.emoji;
+        mensajeDieta = ''; mensajeDietaTipo = '';
+        renderEditor();
+        enfocarFormDieta();
+      });
+    });
+    cont.querySelectorAll('button[data-borrar-dieta]').forEach(b => {
+      b.addEventListener('click', () => {
+        sincronizarDatosEditor();
+        const id = b.dataset.borrarDieta;
+        const tipo = normalizarTiposDietaPersonalizados(db.tiposDietaPersonalizados)
+          .find(t => t.id === id);
+        if (!tipo) return;
+        if (Object.values(menus).includes(id)) {
+          mensajeDieta = 'No se puede borrar «' + tipo.nombre +
+            '»: está elegida en esta ficha. Elige otra dieta en esa comida primero.';
+          mensajeDietaTipo = 'err';
+          formDieta = null;
+          renderEditor();
+          return;
+        }
+        const resultado = eliminarTipoDietaPersonalizado(
+          db.tiposDietaPersonalizados, db.zonas, id);
+        if (resultado.error) {
+          mensajeDieta = resultado.error;
+          mensajeDietaTipo = 'err';
+          formDieta = null;
+          renderEditor();
+          return;
+        }
+        if (!confirm('¿Borrar la dieta personalizada «' + tipo.nombre + '»?')) return;
+        db.tiposDietaPersonalizados = resultado.tipos;
+        guardarDB();
+        mensajeDieta = 'Dieta «' + tipo.nombre + '» borrada.';
+        mensajeDietaTipo = 'ok';
+        formDieta = null;
+        renderEditor();
+      });
+    });
+    const inputNombreDieta = cont.querySelector('#dNombre');
+    if (inputNombreDieta) {
+      inputNombreDieta.addEventListener('input', () => {
+        formDietaNombre = inputNombreDieta.value;
+      });
+      const marcarEmoji = () => {
+        cont.querySelectorAll('button[data-emoji-dieta]').forEach(x =>
+          x.classList.toggle('activo', x.dataset.emojiDieta === formDietaEmoji));
+      };
+      cont.querySelectorAll('button[data-emoji-dieta]').forEach(b => {
+        b.addEventListener('click', () => {
+          formDietaEmoji = b.dataset.emojiDieta;
+          const libre = cont.querySelector('#dEmojiLibre');
+          if (libre) libre.value = formDietaEmoji;
+          marcarEmoji();
+        });
+      });
+      const inputEmojiLibre = cont.querySelector('#dEmojiLibre');
+      if (inputEmojiLibre) {
+        inputEmojiLibre.addEventListener('input', () => {
+          formDietaEmoji = primerEmojiDieta(inputEmojiLibre.value);
+          marcarEmoji();
+        });
+      }
+      cont.querySelector('#dCancelarDieta').addEventListener('click', () => {
+        sincronizarDatosEditor();
+        formDieta = null;
+        mensajeDieta = ''; mensajeDietaTipo = '';
+        renderEditor();
+      });
+      cont.querySelector('#dGuardarDieta').addEventListener('click', () => {
+        sincronizarDatosEditor();
+        formDietaNombre = inputNombreDieta.value;
+        const libre = cont.querySelector('#dEmojiLibre');
+        if (libre && libre.value.trim()) formDietaEmoji = primerEmojiDieta(libre.value);
+        if (formDieta.modo === 'crear') {
+          const resultado = crearTipoDietaPersonalizado(
+            db.tiposDietaPersonalizados, formDietaNombre, formDietaEmoji, uid);
+          if (!resultado.tipo) {
+            mensajeDieta = resultado.error;
+            mensajeDietaTipo = 'err';
+            renderEditor();
+            enfocarFormDieta();
+            return;
+          }
+          db.tiposDietaPersonalizados = resultado.tipos;
+          guardarDB();
+          menus[formDieta.campo] = resultado.tipo.id;
+          mensajeDieta = resultado.reutilizada
+            ? resultado.error + ' Queda elegida en esta comida.'
+            : 'Dieta «' + resultado.tipo.nombre + '» creada y elegida en esta comida.';
+          mensajeDietaTipo = 'ok';
+          formDieta = null;
+          renderEditor();
+        } else {
+          const resultado = editarTipoDietaPersonalizado(
+            db.tiposDietaPersonalizados, formDieta.id, formDietaNombre, formDietaEmoji);
+          if (resultado.error) {
+            mensajeDieta = resultado.error;
+            mensajeDietaTipo = 'err';
+            renderEditor();
+            enfocarFormDieta();
+            return;
+          }
+          db.tiposDietaPersonalizados = resultado.tipos;
+          guardarDB();
+          mensajeDieta = 'Dieta «' + resultado.tipo.nombre + '» guardada.';
+          mensajeDietaTipo = 'ok';
+          formDieta = null;
+          renderEditor();
+        }
+      });
+    }
     cont.querySelector('#eGuardar').addEventListener('click', guardar);
     const btnBorrar = cont.querySelector('#eBorrar');
     if (btnBorrar) btnBorrar.addEventListener('click', borrar);
@@ -3460,7 +4284,7 @@ function abrirEditorResidente(zonaId, residenteId, funcionIdDefecto) {
     }
     const datos = {
       nombre, habitacion, modalidad, prioridad,
-      menuDesayuno, menuComida, menuMerienda, menuCena, diabetico
+      ...menus, diabetico
     };
     quitarCopiasOriginales();
     funcionesSeleccionadas.forEach(funcId => {

@@ -33,11 +33,30 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
   de mañana/tarde y alimentación separada: desayuno, comida, merienda y cena
   se eligen cada una por su lado, más marca de **diabético** (🩸) visible en
   Menús y en Gestión. Sin notas de dieta: es una chuleta rápida.
+- **Dietas personalizadas**: además de las preestablecidas, en el editor se
+  puede crear un tipo de dieta propio con el nombre que quieras y un emoji
+  a elegir (rejilla táctil o cualquier emoji de tu teclado). Se crea una vez
+  y queda disponible para todos los residentes en las cuatro comidas; se
+  puede editar y borrar desde el mismo apartado de alimentación (borrar una
+  que esté en uso se bloquea avisando de cuántos residentes la usan). En
+  Menús aparece en la leyenda y en su grupo como cualquier otra dieta, y
+  viaja en las exportaciones: la completa lleva todas las definiciones y un
+  parche solo las que usan los residentes incluidos.
 - **Panel Datos** (Gestión → Datos): exportar todo o un parche por
   planta/zona/función, importar fusionando sin borrar, reemplazando solo las
   secciones incluidas o reemplazando todo, con análisis previo y revisión de
   posibles duplicados; y revisión manual de duplicados sobre los datos
-  guardados, con acciones confirmadas en el propio panel.
+  guardados, con acciones confirmadas en el propio panel. Las dietas
+  personalizadas viajan en la exportación/importación: la copia completa
+  lleva todas sus definiciones y un parche solo las que usan los residentes
+  incluidos.
+- **Prompt maestro para una IA** (Gestión → Datos → Importar → «📋 Copiar
+  prompt maestro»): copia un prompt completo para pegar en la IA que
+  prefieras junto a tus listas o fichas; la IA devuelve el JSON de
+  importación listo para pegar en el mismo panel. Puede incluir tu
+  estructura actual (plantas, zonas, funciones y dietas personalizadas ya
+  creadas, sin ningún residente) para que reutilice nombres e ids exactos.
+  El mismo texto está en `PLANTILLA_IMPORTACION.md` (§0).
 - **Reinicio diario automático**: los registros son del día y se limpian al
   cambiar la fecha. Los residentes se conservan.
 
