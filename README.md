@@ -28,7 +28,10 @@ instala como app en móvil o tablet. No necesita servidor ni base de datos.
 - **Tema día/noche** que interpola con el deslizamiento del selector.
 - **Gestión completa** de plantas, zonas, funciones y residentes con buscador de residentes.
 - **Residente agrupado**: una sola ficha por persona, con todas sus funciones
-  de mañana y de tarde (puede estar en varias del mismo turno).
+  de mañana y de tarde (puede estar en varias del mismo turno). Puede
+  pertenecer a una zona por la mañana y a otra distinta por la tarde: el
+  editor tiene un selector «Planta · Zona» por turno, y en Gestión cada
+  zona indica la función del otro turno con su zona.
 - **Editor completo de residente** en apartado propio, con datos, funciones
   de mañana/tarde y alimentación separada: desayuno, comida, merienda y cena
   se eligen cada una por su lado, más marca de **diabético** (🩸) visible en

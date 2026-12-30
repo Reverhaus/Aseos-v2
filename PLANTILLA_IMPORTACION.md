@@ -83,6 +83,10 @@ residentes (texto, fotos o documentos). Tu tarea es convertirlas en UN
     "funcion":"Función 1","turno":"manana"} y en "zonas" una sola zona
     con una sola función dentro.
 - Copia completa: "tipo":"completa", "alcance":{"tipo":"todo"}.
+- Si una persona está en una zona por la mañana y en otra distinta
+  por la tarde y mis listas cubren las dos, usa parche de planta (si
+  comparten planta) para que entren las dos copias; un parche de una
+  sola zona solo lleva la copia de esa zona.
 - Un parche nunca lleva "registro", "ui" ni "duplicadosAceptados".
   No los inventes en ningún caso.
 
@@ -143,6 +147,11 @@ Valores válidos (exactos, sin tildes ni mayúsculas):
 - Una copia del residente por función: si está en mañana y en tarde,
   va en las dos funciones con nombre, habitación y datos EXACTAMENTE
   iguales (misma grafía) e IDs distintos.
+- Un mismo residente puede pertenecer a una zona por la mañana y a
+  otra distinta por la tarde (incluso de otra planta): pon una copia
+  en la función de mañana de su zona de mañana y otra copia en la
+  función de tarde de su zona de tarde. Eso NO es un duplicado:
+  duplicado es la misma persona en dos sitios del MISMO turno.
 - Nunca repitas a la misma persona dos veces en la misma función, ni
   la pongas en dos funciones del mismo turno salvo que la lista lo
   diga expresamente.
@@ -212,6 +221,8 @@ Valores válidos (exactos, sin tildes ni mayúsculas):
       como string; "diabetico" booleano.
 - [ ] IDs únicos y deterministas; una sola grafía por persona;
       nadie repetido en la misma función.
+- [ ] Quien cambie de zona entre mañana y tarde lleva una copia en
+      cada zona; nadie está en dos sitios del mismo turno.
 - [ ] Cada dieta personalizada referenciada está definida una sola
       vez en "tiposDietaPersonalizados" y no sobra ninguna definición.
 
@@ -633,6 +644,15 @@ Reglas al generar:
   (modalidad, prioridad, los cuatro menús y `diabetico`). IDs distintos.
   Si el nombre o la habitación difieren entre copias, la app las tratará
   como personas distintas o pedirá resolver un conflicto.
+- **Zona distinta según el turno**: un mismo residente puede pertenecer
+  a una zona por la mañana y a otra distinta por la tarde (incluso de
+  otra planta). Genera una copia en la función de mañana de su zona de
+  mañana y otra copia en la función de tarde de su zona de tarde, con
+  nombre, habitación y datos exactamente iguales. **Eso no es un
+  duplicado**: duplicado es la misma persona en dos sitios del **mismo**
+  turno. Ojo con el alcance: un parche de una sola zona solo lleva la
+  copia de esa zona; si las listas cubren las dos zonas y comparten
+  planta, usa un parche de planta para que entren las dos copias.
 - **Multi-función en el mismo turno**: solo si la fuente dice expresamente
   que está en dos funciones del mismo turno (p. ej. dos listas de
   acostadas). Entonces, una copia en cada función, misma zona, mismo nombre
